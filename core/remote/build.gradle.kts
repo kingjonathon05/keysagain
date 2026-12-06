@@ -9,12 +9,14 @@ plugins {
 android {
     namespace = "app.keysagain.remote"
     buildFeatures { compose = true }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {
     api(project(":core:model"))
     implementation(project(":core:designsystem"))
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
@@ -28,5 +30,14 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.okhttp)
+    implementation(libs.datastore.preferences)
+    implementation(libs.work.runtime)
+    implementation("androidx.browser:browser:1.10.0")
+    implementation("androidx.startup:startup-runtime:1.2.0")
+
     testImplementation(project(":core:testing"))
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation("com.squareup.okhttp3:mockwebserver3:5.5.1")
 }
