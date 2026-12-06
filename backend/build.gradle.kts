@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.mcp.kotlin.server)
     implementation("org.xerial:sqlite-jdbc:3.54.1.0")
     implementation("ch.qos.logback:logback-classic:1.5.18")
+    // Lenient HTML parser for the Find Notes source connectors (MIT).
+    implementation("org.jsoup:jsoup:1.21.2")
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation("io.ktor:ktor-client-mock:3.6.2")

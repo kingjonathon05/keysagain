@@ -37,6 +37,7 @@ fun main() {
         log.info("No phone paired yet. Pair code (valid {} min): {}  - or open {}/admin", config.pairCodeTtlMinutes, backend.auth.newPairCode(), config.publicBaseUrl)
     }
 
+    if (config.notesBackgroundJobs) backend.startBackgroundJobs()
     Runtime.getRuntime().addShutdownHook(Thread { http.close(); db.close() })
     embeddedServer(Netty, port = config.port, host = config.host) { keysAgainModule(backend) }.start(wait = true)
 }

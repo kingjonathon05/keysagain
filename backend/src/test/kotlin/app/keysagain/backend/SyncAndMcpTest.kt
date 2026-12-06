@@ -116,7 +116,10 @@ class SyncAndMcpTest {
             val (_, body) = mcp(t.access, "tools/list")
             val names = McpJson.parseToJsonElement(body).jsonObject["result"]!!.jsonObject["tools"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content }.toSet()
             assertEquals(
-                setOf("get_practice_summary", "get_session_details", "get_skill_radar", "get_daily_plan", "set_daily_plan", "add_song_to_wishlist", "list_repertoire_due", "log_practice"),
+                setOf(
+                    "get_practice_summary", "get_session_details", "get_skill_radar", "get_daily_plan", "set_daily_plan", "add_song_to_wishlist", "list_repertoire_due", "log_practice",
+                    "search_notes", "save_notes", "list_library", "list_spotify_picks", "find_notes_for_playlist", "find_all_status",
+                ),
                 names,
             )
         }

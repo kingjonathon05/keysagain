@@ -91,6 +91,19 @@ class Db(path: Path) : AutoCloseable {
                 st.executeUpdate("PRAGMA user_version = 1")
             }
         }
+        if (version < 2) {
+            // Find Notes: source switches, robots.txt cache, listing/file/result caches and the blob index.
+            createStatement().use { st ->
+                st.executeUpdate("CREATE TABLE notes_sources(source TEXT PRIMARY KEY, enabled INTEGER NOT NULL, weight INTEGER NOT NULL, last_ok_ms INTEGER, last_error TEXT)")
+                st.executeUpdate("CREATE TABLE notes_robots(origin TEXT PRIMARY KEY, status INTEGER NOT NULL, body TEXT NOT NULL, fetched_ms INTEGER NOT NULL)")
+                st.executeUpdate("CREATE TABLE notes_listings(source TEXT NOT NULL, query_key TEXT NOT NULL, json TEXT NOT NULL, fetched_ms INTEGER NOT NULL, PRIMARY KEY(source, query_key))")
+                st.executeUpdate("CREATE TABLE notes_files(url TEXT PRIMARY KEY, file_hash TEXT NOT NULL, final_url TEXT NOT NULL, fetched_ms INTEGER NOT NULL)")
+                st.executeUpdate("CREATE TABLE notes_blobs(hash TEXT PRIMARY KEY, size INTEGER NOT NULL, stored_ms INTEGER NOT NULL, pinned INTEGER NOT NULL DEFAULT 0)")
+                st.executeUpdate("CREATE TABLE notes_results(id TEXT PRIMARY KEY, json TEXT NOT NULL, candidate_json TEXT NOT NULL, file_hash TEXT NOT NULL, created_ms INTEGER NOT NULL)")
+                st.executeUpdate("CREATE TABLE notes_pages(url TEXT PRIMARY KEY, body TEXT NOT NULL, fetched_ms INTEGER NOT NULL)")
+                st.executeUpdate("PRAGMA user_version = 2")
+            }
+        }
     }
 
     override fun close() = synchronized(lock) { conn.close() }

@@ -40,11 +40,12 @@ const val MCP_SERVER_NAME = "keys-again"
 
 private const val INSTRUCTIONS = """Keys Again is the user's piano relearning app. These tools read their practice history,
 skill radar, spaced-repetition review queue and daily plans, and can set a day's plan, add songs to their 'want to learn'
-wishlist and log practice they did away from the app. Dates are YYYY-MM-DD in the user's time zone. A daily session is
+wishlist and log practice they did away from the app. Find Notes tools search free MIDI sites for a song, save files to
+the user's library and work through their picked Spotify songs. Dates are YYYY-MM-DD in the user's time zone. A daily session is
 usually about 15 minutes: warm-up, technique, reading, piece, review. Scores are 0-100."""
 
 /** Builds the MCP server for one request. Stateless: every POST is a complete JSON-RPC exchange. */
-fun buildMcpServer(tools: PracticeTools, caller: McpCaller, version: String): Server {
+fun buildMcpServer(tools: PracticeTools, caller: McpCaller, version: String, notes: NotesTools? = null): Server {
     val server = Server(
         Implementation(name = MCP_SERVER_NAME, version = version, title = "Keys Again"),
         ServerOptions(capabilities = ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
@@ -151,7 +152,63 @@ fun buildMcpServer(tools: PracticeTools, caller: McpCaller, version: String): Se
         write,
     ) { a -> tools.logPractice(a.int("minutes") ?: throw ApiException(HttpStatusCode.BadRequest, "bad_request", "minutes is required"), a.str("note"), caller.clientName) }
 
+    if (notes != null) addNotesTools(::tool, notes, caller, readOnly, write)
+
     return server
+}
+
+private typealias ToolAdder = (String, String, String, ToolSchema, ToolAnnotations, suspend (JsonObject) -> JsonObject) -> Any?
+
+private fun addNotesTools(
+    tool: ToolAdder,
+    notes: NotesTools, caller: McpCaller, readOnly: ToolAnnotations, write: ToolAnnotations,
+) {
+    val web = ToolAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = true)
+    val webWrite = ToolAnnotations(readOnlyHint = false, destructiveHint = false, openWorldHint = true)
+    fun required(a: JsonObject, key: String) = a.str(key) ?: throw ApiException(HttpStatusCode.BadRequest, "bad_request", "$key is required")
+
+    tool(
+        "search_notes", "Search for notes",
+        "Search the free MIDI sources (BitMidi, FreeMidi, MidiWorld, VGMusic, Mutopia) for a song. Returns up to 10 files that pass the quality checks, best match first, each with a result_id, match score (0-100), difficulty and source. Takes up to a minute: sites are asked politely, one request at a time.",
+        schema(required = listOf("query")) {
+            string("query", "Song title, or title and artist.")
+            string("artist", "Optional artist, for a better match score.")
+        },
+        web,
+    ) { a -> notes.searchNotes(required(a, "query"), a.str("artist")) }
+
+    tool(
+        "save_notes", "Save notes to library",
+        "Save a search result (result_id from search_notes) to the user's Find Notes library. The phone downloads it on its next sync.",
+        schema(required = listOf("result_id")) { string("result_id", "The result_id from search_notes.") },
+        write,
+    ) { a -> notes.saveNotes(required(a, "result_id"), caller.clientName) }
+
+    tool(
+        "list_library", "List notes library",
+        "Every song in the user's Find Notes library with its file versions (source, match score, difficulty, which is preferred).",
+        schema { }, readOnly,
+    ) { notes.listLibrary() }
+
+    tool(
+        "list_spotify_picks", "List Spotify picks",
+        "The Spotify songs the user picked (directly or through followed playlists), most listened first, with their find-notes status.",
+        schema { string("status", "Optional filter: NOT_SEARCHED, SEARCHING, FOUND_SAVED, REVIEW, NOT_FOUND or HIDDEN.") },
+        readOnly,
+    ) { a -> notes.listSpotifyPicks(a.str("status")) }
+
+    tool(
+        "find_notes_for_playlist", "Find notes for a playlist",
+        "Follow one of the user's Spotify playlists (if not followed yet) and start a background search for notes for every song on it. Matches scoring at least the auto-save threshold (default 85) are saved to the library; the rest wait for review in the app.",
+        schema(required = listOf("playlist_name")) { string("playlist_name", "The playlist's name (exact, or a unique part of it).") },
+        webWrite,
+    ) { a -> notes.findNotesForPlaylist(required(a, "playlist_name")) }
+
+    tool(
+        "find_all_status", "Find-all progress",
+        "Progress of the background find-all search: songs done, saved, waiting for review, not found.",
+        schema { }, readOnly,
+    ) { notes.findAllStatus() }
 }
 
 /** Schema builder: `schema(required) { string(..); int(..) }`. */
@@ -168,11 +225,11 @@ private fun kotlinx.serialization.json.JsonObjectBuilder.int(name: String, descr
  * Serves MCP over stateless streamable HTTP on the enclosing (authenticated) route: POST carries JSON-RPC,
  * GET/DELETE answer 405 since there are no server-initiated streams or sessions to end.
  */
-fun Route.mcpRoutes(caller: RoutingContext.() -> McpCaller, tools: PracticeTools, version: String) {
+fun Route.mcpRoutes(caller: RoutingContext.() -> McpCaller, tools: PracticeTools, version: String, notes: NotesTools? = null) {
     post {
         val transport = StreamableHttpServerTransport(StreamableHttpServerTransport.Configuration(enableJsonResponse = true))
         transport.setSessionIdGenerator(null)
-        val server = buildMcpServer(tools, caller(), version)
+        val server = buildMcpServer(tools, caller(), version, notes)
         val session = server.createSession(transport)
         try {
             transport.handleRequest(null, call)
