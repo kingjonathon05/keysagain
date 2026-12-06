@@ -14,6 +14,8 @@ android {
             isReturnDefaultValues = true
         }
     }
+    // MigrationTestHelper (Robolectric) reads the exported schemas as test assets.
+    sourceSets { getByName("test").assets.srcDir("$projectDir/schemas") }
 }
 
 room {
@@ -41,4 +43,5 @@ dependencies {
     testImplementation(libs.room.testing)
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core:1.7.0")
+    testImplementation(libs.kotlinx.coroutines.test)
 }

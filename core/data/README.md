@@ -12,11 +12,21 @@ Room + DataStore storage for Keys Again, and the progress rules that run when a 
 | `SongRepository` | `RoomSongRepository` (re-sync never resets local status/links) |
 | `CoachStore` | `RoomCoachStore` |
 | `UserPieceStore` | `RoomUserPieceStore` (score JSON in its own table so piece lists never load it) |
+| `FindNotesRepository` | `RoomFindNotesRepository` (library songs, song files, picked Spotify songs with the SpotifyMatch as JSON, search history; `FindNotesSettings` as JSON in DataStore) |
 
 Extra, non-contract API other modules may use: `ProgressRepository` (summary, day totals, recordings,
 achievement catalogue status), `ProgressEngine.rebuild()/notifyListeners()`, `ProgressSettingsStore`
 (reminder time), `RecordingFiles` (`writeMidi(sessionId, smf)` for the studio), `ProgressListener`
 (contribute with `@Binds @IntoSet` to hear about progress changes), `TimeSource`.
+
+## Find Notes
+
+- Tables `library_songs`, `song_files`, `picked_songs`, `notes_search_history` (schema 2, AutoMigration 1 -> 2,
+  tested by `FindNotesMigrationTest` with `MigrationTestHelper`; the schemas folder is a test-assets source).
+- File bytes: `NotesFileStore` at `filesDir/notes/<sha-256>.mid` (content-addressed, verified on download).
+- `SongFileConverter` (interface here, implemented by :feature:importer's `MidiSongFileConverter`) turns a SongFile +
+  bytes into a practice piece with the deterministic id `notes-<fileId>`; :core:remote's sync uses it for pulled files.
+- `RoomFindNotesRepository.observeAllFiles()` is an extra, non-contract flow for library lists.
 
 ## Schema and migrations
 

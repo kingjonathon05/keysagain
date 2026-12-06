@@ -14,6 +14,8 @@ android {
 
 dependencies {
     api(project(":core:model"))
+    // Find Notes: repository binding, file store (notes/<hash>.mid) and the SongFileConverter seam.
+    implementation(project(":core:data"))
     implementation(project(":core:designsystem"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

@@ -19,6 +19,7 @@ import app.keysagain.model.remote.SyncPushRequest
 import app.keysagain.remote.api.BackendApi
 import app.keysagain.remote.api.BackendException
 import app.keysagain.remote.api.Endpoint
+import app.keysagain.remote.notes.FindNotesSync
 import app.keysagain.remote.settings.RemoteSettingsStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -48,6 +49,8 @@ class SyncEngine(
     private val json: Json,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** Find Notes library sync (songs, files, picks, find-all status); null = not synced. */
+    private val findNotes: FindNotesSync? = null,
 ) {
     private val mutex = Mutex()
 
@@ -62,6 +65,11 @@ class SyncEngine(
             ledger.save(book)
             val (pulled, cursor) = pull(ep, s.pullCursor, book)
             ledger.save(book)
+            findNotes?.let { fn ->
+                // Bytes and conversions never fail the sync; per-file errors are logged and retried next time.
+                fn.transfer(book)
+                ledger.save(book)
+            }
             settings.update { it.copy(lastSyncMs = clock(), lastSyncError = null, pullCursor = cursor) }
             SyncResult(pushed, pulled, stale)
         } catch (e: BackendException) {
@@ -95,6 +103,7 @@ class SyncEngine(
         }
         val profilePending = mutableListOf<Pending<UserProfile>>()
         profiles.profile.first().let { diff(book, "profile:me", it, UserProfile.serializer(), it, now, profilePending) }
+        val findNotesPending = findNotes?.collectPush(book, now)?.takeUnless { it.isEmpty }
 
         var accepted = 0
         var stale = 0
@@ -113,6 +122,7 @@ class SyncEngine(
                 plans = if (first) planPending.map { it.stamped } else emptyList(),
                 songs = if (first) songPending.map { it.stamped } else emptyList(),
                 profile = if (first) profilePending.firstOrNull()?.stamped else null,
+                findNotes = if (first) findNotesPending?.request else null,
             )
             if (req.isEmpty()) return@forEachIndexed
             val res = api.push(ep, req)
@@ -123,6 +133,7 @@ class SyncEngine(
                 (skills + reviewPending + planPending + songPending + profilePending).forEach {
                     book[it.key] = LedgerEntry(it.hash, it.stamped.updatedAtMs)
                 }
+                findNotesPending?.ledger?.let(book::putAll)
             }
         }
         return accepted to stale
@@ -163,11 +174,13 @@ class SyncEngine(
             book[key] = LedgerEntry(contentHash(json.encodeToJsonElement(CoachMessage.serializer(), m.value)), m.updatedAtMs)
             applied++
         }
+        res.findNotes?.let { fn -> findNotes?.let { applied += it.apply(fn, book) } }
         return applied to res.cursor
     }
 
     private fun SyncPushRequest.isEmpty() =
-        sessions.isEmpty() && skillSnapshots.isEmpty() && reviewItems.isEmpty() && plans.isEmpty() && songs.isEmpty() && profile == null
+        sessions.isEmpty() && skillSnapshots.isEmpty() && reviewItems.isEmpty() && plans.isEmpty() && songs.isEmpty() && profile == null &&
+            findNotes == null
 
     companion object {
         const val PLAN_WINDOW_PAST = 14L

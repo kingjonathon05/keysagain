@@ -11,6 +11,9 @@ import app.keysagain.data.DataScope
 import app.keysagain.data.SystemTimeSource
 import app.keysagain.data.TimeSource
 import app.keysagain.data.db.KeysAgainDatabase
+import app.keysagain.data.findnotes.NotesFileStore
+import app.keysagain.data.findnotes.RoomFindNotesRepository
+import app.keysagain.model.FindNotesRepository
 import app.keysagain.data.progress.ProgressListener
 import app.keysagain.data.repo.DataProfileRepository
 import app.keysagain.data.repo.RoomCoachStore
@@ -49,6 +52,7 @@ abstract class DataBindings {
     @Binds abstract fun coachStore(impl: RoomCoachStore): CoachStore
     @Binds abstract fun userPieces(impl: RoomUserPieceStore): UserPieceStore
     @Binds abstract fun time(impl: SystemTimeSource): TimeSource
+    @Binds abstract fun findNotes(impl: RoomFindNotesRepository): FindNotesRepository
 
     /** Other modules contribute listeners with @IntoSet (e.g. the home-screen widget in :feature:progress). */
     @Multibinds abstract fun progressListeners(): Set<ProgressListener>
@@ -68,6 +72,10 @@ object DataProviders {
     @Provides @Singleton @DataPrefs
     fun preferences(@ApplicationContext context: Context): DataStore<Preferences> =
         PreferenceDataStoreFactory.create(produceFile = { context.preferencesDataStoreFile("keysagain_data") })
+
+    /** Find Notes file bytes: filesDir/notes/<fileHash>.mid. */
+    @Provides @Singleton
+    fun notesFiles(@ApplicationContext context: Context): NotesFileStore = NotesFileStore(java.io.File(context.filesDir, "notes"))
 
     @Provides @Singleton @DataScope
     fun scope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
