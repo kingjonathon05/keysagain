@@ -2,13 +2,13 @@ package app.keysagain.midi
 
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import app.keysagain.midi.ui.CalibrateScreen
+import app.keysagain.midi.ui.ConnectScreen
 import app.keysagain.ui.AppNavigator
-import app.keysagain.ui.AppScreen
-import app.keysagain.ui.NotBuiltYet
 import app.keysagain.ui.Routes
 
-/** Registers this module's routes. Step-zero stub: replace each placeholder with the real screen. */
+/** Registers this module's routes: the keyboard connection screen and the setup / calibration wizard. */
 fun NavGraphBuilder.midiGraph(nav: AppNavigator) {
-    composable(Routes.CONNECT) { AppScreen("CONNECT", onBack = nav::back) { NotBuiltYet("CONNECT", it) } }
-    composable(Routes.CALIBRATE) { AppScreen("CALIBRATE", onBack = nav::back) { NotBuiltYet("CALIBRATE", it) } }
+    composable(Routes.CONNECT) { ConnectScreen(nav) }
+    composable(Routes.CALIBRATE) { CalibrateScreen(nav) }
 }

@@ -1,0 +1,16 @@
+# Third-party code and assets
+
+## Workstream 1 — Input and audio core (`:core:midi`, `:core:audio`)
+
+| Component | Where | Licence | Source |
+| --- | --- | --- | --- |
+| kshoji USB-MIDI-Driver (ported parts: USB-MIDI event packet decoding, MIDI endpoint discovery, queued bulk writer, USB device filter) | `core/midi/src/main/kotlin/app/keysagain/midi/parse/UsbMidiPacketParser.kt`, `.../android/UsbMidiInterfaces.kt`, `.../android/UsbHostMidiPath.kt`, `core/midi/src/main/res/xml/keysagain_usb_midi_device_filter.xml` | Apache License 2.0, Copyright K.Shoji. Licence headers kept in each ported file. | https://github.com/kshoji/USB-MIDI-Driver (`MIDIDriver/src/jp/kshoji/driver/midi/device/MidiInputDevice.java`, `MidiOutputDevice.java`, `util/UsbMidiDeviceUtils.java`, `res/xml/device_filter.xml`) |
+| TinySoundFont v0.9 (`tsf.h`, unmodified) | `core/audio/src/main/cpp/third_party/tsf.h` | MIT, Copyright (C) 2017-2025 Bernhard Schelling (based on SFZero, Copyright (C) 2012 Steve Folta). Licence text is in the header. | https://github.com/schellingb/TinySoundFont |
+| Florestan piano SoundFont subset (`florestan-subset.sf2`, 520 KB) | `core/audio/src/main/assets/soundfonts/florestan-subset.sf2` | Public domain (the file's ICOP field reads "Public Domain"; Nando Florestan's piano). SHA-256 `1d890349a4bf0ae8d932000f0157633c03b81e127e479e069238ff382db44a32`. | TinySoundFont repository, `examples/florestan-subset.sf2` |
+| Spotify Basic Pitch model (ICASSP 2022 `nmp.tflite`, 200 KB, unmodified) | `core/midi/src/main/assets/models/basic_pitch_nmp.tflite` | Apache License 2.0, Copyright 2022 Spotify AB. SHA-256 `3db297d54af8e01c6e5618245c956b1d71b6a2b978cb2dedb527173186552676`. | https://github.com/spotify/basic-pitch (`basic_pitch/saved_models/icassp_2022/nmp.tflite`) |
+| Oboe (prefab AAR `com.google.oboe:oboe`) | Gradle dependency of `:core:audio` | Apache License 2.0, Google | https://github.com/google/oboe |
+| LiteRT (`com.google.ai.edge.litert:litert`) | Gradle dependency of `:core:midi` | Apache License 2.0, Google | https://ai.google.dev/edge/litert |
+
+The YIN pitch detector (`core/midi/.../mic/YinPitchDetector.kt`) is an original implementation of the published
+algorithm (de Cheveigné and Kawahara, "YIN, a fundamental frequency estimator for speech and music", JASA 2002).
+The online Basic Pitch note decoder follows the thresholds of basic-pitch's `note_creation.py` (onset 0.5, frame 0.3).

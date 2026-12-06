@@ -14,6 +14,9 @@ android {
 dependencies {
     api(project(":core:model"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:audio"))
+    // FakeKeyboard / PerformanceFactory power the "Fake keyboard (demo)" input.
+    implementation(project(":core:testing"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
@@ -21,6 +24,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons)
     implementation(libs.compose.foundation)
+    implementation(libs.activity.compose)
     implementation(libs.navigation.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
@@ -28,5 +32,7 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
+    // Spotify Basic Pitch (polyphonic mic transcription) runs on LiteRT.
+    implementation(libs.litert)
     testImplementation(project(":core:testing"))
 }
