@@ -83,3 +83,5 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
 }
+
+apply(from = "version.gradle") // Release versionName/versionCode from the git tag (workstream 10, docs/RELEASING.md)

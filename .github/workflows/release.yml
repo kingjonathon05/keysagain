@@ -1,0 +1,141 @@
+# Builds, signs and publishes the APK as a GitHub Release when a version tag is pushed (scripts/release.sh does that).
+# v1.4.0 -> normal release; v1.4.0-beta.1 / -alpha.N / -rc.N -> pre-release (beta channel only).
+# Secrets (scripts/create-keystore.sh prints the commands): KEYSAGAIN_KEYSTORE_BASE64, KEYSAGAIN_KEYSTORE_PASSWORD,
+# KEYSAGAIN_KEY_ALIAS, KEYSAGAIN_KEY_PASSWORD. Optional repo variable KEYSAGAIN_CERT_SHA256 pins the signing certificate.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check out (full history for release notes)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Read version from tag
+        id: version
+        run: |
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]{1,4}\.[0-9]{1,2}\.[0-9]{1,2}(-(alpha|beta|rc)\.[0-9]{1,2})?$ ]]; then
+            echo "::error::Tag $TAG must look like v1.4.0 or v1.4.0-beta.2 (alpha|beta|rc). See docs/RELEASING.md."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [[ "$VERSION" == *-* ]]; then echo "PRERELEASE=true" >> "$GITHUB_ENV"; else echo "PRERELEASE=false" >> "$GITHUB_ENV"; fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+
+      - name: Prepare Gradle for the runner
+        run: scripts/ci-prepare.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSAGAIN_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret KEYSAGAIN_KEYSTORE_BASE64 is not set. Run scripts/create-keystore.sh on the Mac Studio (docs/RELEASING.md)."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keysagain-release.jks"
+          echo "KEYSAGAIN_KEYSTORE=$RUNNER_TEMP/keysagain-release.jks" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest :core:model:test :core:testing:test
+
+      - name: Build signed release APK
+        env:
+          KEYSAGAIN_KEYSTORE_PASSWORD: ${{ secrets.KEYSAGAIN_KEYSTORE_PASSWORD }}
+          KEYSAGAIN_KEY_ALIAS: ${{ secrets.KEYSAGAIN_KEY_ALIAS }}
+          KEYSAGAIN_KEY_PASSWORD: ${{ secrets.KEYSAGAIN_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease -PkeysagainVersion="$VERSION"
+
+      - name: Verify APK (signature, version) and name it
+        env:
+          EXPECTED_CERT_SHA256: ${{ vars.KEYSAGAIN_CERT_SHA256 }}
+        run: |
+          CODE=$(./gradlew -q --no-daemon :app:printKeysagainVersionCode -PkeysagainVersion="$VERSION" | tail -n 1)
+          APK=app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/signer.txt"
+          if grep -q "CN=Android Debug" "$RUNNER_TEMP/signer.txt"; then
+            echo "::error::The APK is signed with the debug key; the release keystore wasn't used."
+            exit 1
+          fi
+          CERT=$(sed -n 's/^.*[Ss]igner.*: certificate SHA-256 digest: //p' "$RUNNER_TEMP/signer.txt" | sed -n 1p | tr -d ': ' | tr 'A-F' 'a-f')
+          [ -n "$CERT" ] || { echo "::error::Couldn't read the signing certificate from apksigner"; exit 1; }
+          if [ -n "$EXPECTED_CERT_SHA256" ]; then
+            WANT=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')
+            if [ "$CERT" != "$WANT" ]; then
+              echo "::error::Signing certificate $CERT doesn't match KEYSAGAIN_CERT_SHA256 ($WANT). Installed apps would refuse this update."
+              exit 1
+            fi
+          fi
+          BADGING=$("$BT/aapt2" dump badging "$APK" | sed -n 1p)
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "versionCode='$CODE'" || { echo "::error::APK versionCode doesn't match $CODE"; exit 1; }
+          echo "$BADGING" | grep -q "versionName='$VERSION'" || { echo "::error::APK versionName doesn't match $VERSION"; exit 1; }
+          OUT="keysagain-$VERSION-vc$CODE.apk"
+          cp "$APK" "$OUT"
+          sha256sum "$OUT" > "$OUT.sha256"
+          echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$(cut -d ' ' -f 1 "$OUT.sha256")" >> "$GITHUB_ENV"
+
+      - name: Write release notes
+        run: |
+          scripts/release-notes.sh "$TAG" --version-code "$VERSION_CODE" --sha256 "$APK_SHA256" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease --latest=false); else flags+=(--latest); fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Re-run of the workflow: refresh notes and replace the assets.
+            gh release edit "$TAG" --title "Keys Again $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
+            gh release upload "$TAG" "$APK_FILE" "$APK_FILE.sha256" --clobber
+          else
+            gh release create "$TAG" "$APK_FILE" "$APK_FILE.sha256" \
+              --verify-tag --title "Keys Again $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
+          fi
+
+      - name: Keep the APK as a build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.APK_FILE }}
+          path: |
+            ${{ env.APK_FILE }}
+            ${{ env.APK_FILE }}.sha256
+          retention-days: 30
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/keysagain-release.jks"
