@@ -57,7 +57,7 @@ class ViewModelTest {
         assertEquals(1, st.reviewsDue)
         assertTrue(vm.routeFor(PlanBlock(PlanBlockKind.PIECE, 5, "x", ref = "ode")).startsWith("${Routes.STUDIO}?pieceId=ode"))
         assertEquals(Routes.SIGHT_READING, vm.routeFor(PlanBlock(PlanBlockKind.READING, 3, "x")))
-        assertTrue(vm.routeFor(PlanBlock(PlanBlockKind.REVIEW, 2, "x", ref = "r1")).contains("mode=flow"))
+        assertTrue(vm.routeFor(PlanBlock(PlanBlockKind.REVIEW, 2, "x", ref = "r1")).contains("mode=REVIEW"))
         assertEquals(Routes.REPERTOIRE, vm.routeFor(PlanBlock(PlanBlockKind.REVIEW, 2, "x")))
         assertEquals("${Routes.GYM}?category=fivefinger", vm.routeFor(PlanBlock(PlanBlockKind.WARM_UP, 2, "x")))
         vm.toggleDone(st.items.first())

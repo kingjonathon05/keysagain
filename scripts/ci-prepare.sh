@@ -17,4 +17,12 @@ mkdir -p backend wear
 if [ ! -f local.properties ] && [ -n "${ANDROID_HOME:-}" ]; then
   echo "sdk.dir=$ANDROID_HOME" > local.properties
 fi
+# :core:audio builds C++ (Oboe via prefab) with externalNativeBuild: pinned NDK and CMake (see core/audio/build.gradle.kts).
+if [ -n "${ANDROID_HOME:-}" ]; then
+  SDKMANAGER="$(command -v sdkmanager || true)"
+  [ -z "$SDKMANAGER" ] && SDKMANAGER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n1 || true)"
+  if [ -n "$SDKMANAGER" ]; then
+    (yes || true) | "$SDKMANAGER" --install "cmake;3.31.6" "ndk;30.0.16248370" >/dev/null
+  fi
+fi
 chmod +x gradlew

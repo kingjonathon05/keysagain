@@ -19,8 +19,6 @@ import app.keysagain.model.HandsSetting
 import app.keysagain.model.KeyboardProfile
 import app.keysagain.model.NoteEvent
 import app.keysagain.model.Recording
-import app.keysagain.model.ReviewItem
-import app.keysagain.model.ReviewKind
 import app.keysagain.model.Score
 import app.keysagain.model.ScoredNote
 import app.keysagain.model.Session
@@ -102,6 +100,9 @@ class StudioViewModel @Inject constructor(
     private val exercise: ExerciseSpec? = LearnRoutes.decodeExercise(savedState.get<String>(LearnRoutes.ARG_EXERCISE))
     private val modeArg: String? = savedState.get<String>(LearnRoutes.ARG_MODE)
     private val lessonId: String? = savedState.get<String>(LearnRoutes.ARG_LESSON)?.takeIf { it.isNotBlank() }
+    /** Repertoire review (Routes.studio(mode = "REVIEW") from the repertoire screen and the coach). */
+    private val isReview: Boolean = modeArg.equals(SessionMode.REVIEW.name, ignoreCase = true)
+    private var keepAlive: AutoCloseable? = null
 
     val controller = PracticeController(s.input, s.scoring, s.sound, s.clock::nanoTime, s.clock::epochMs, viewModelScope, s.inputDispatcher)
 
@@ -118,7 +119,8 @@ class StudioViewModel @Inject constructor(
 
     init {
         controller.onPassComplete = ::onPass
-        controller.onTakeComplete = { take -> viewModelScope.launch { saveTake(take) } }
+        controller.onTakeComplete = { take -> releaseKeepAlive(); viewModelScope.launch { saveTake(take) } }
+        s.hooks.warmUp()
         viewModelScope.launch { load() }
     }
 
@@ -149,7 +151,10 @@ class StudioViewModel @Inject constructor(
     private fun applyScore(raw: Score) {
         val sc = s.withFingering(raw)
         val (low, high) = rangeFor(sc)
-        val mode = when (modeArg) { LearnRoutes.MODE_FLOW -> PracticeMode.FLOW; else -> PracticeMode.WAIT }
+        val mode = when {
+            modeArg == LearnRoutes.MODE_FLOW || isReview -> PracticeMode.FLOW // a review is a run-through
+            else -> PracticeMode.WAIT
+        }
         val duet = modeArg == LearnRoutes.MODE_DUET
         val hasLeft = sc.notes.any { it.hand == app.keysagain.model.Hand.LEFT }
         _state.update {
@@ -242,7 +247,14 @@ class StudioViewModel @Inject constructor(
             metronome = set.metronome, accompany = set.duet, repeat = set.hasLoop || set.autoSpeedUp,
         )
         _state.update { it.copy(message = null) }
+        releaseKeepAlive()
+        keepAlive = runCatching { s.hooks.keepAlive("Practising ${score.title}") }.getOrNull()
         controller.start(config, s.newId("take"))
+    }
+
+    private fun releaseKeepAlive() {
+        keepAlive?.let { runCatching { it.close() } }
+        keepAlive = null
     }
 
     fun stop() = controller.stop()
@@ -269,31 +281,21 @@ class StudioViewModel @Inject constructor(
                 val path = if (take.events.any { it is NoteEvent.NoteOn }) s.recordings.write(take.sessionId, smf) else null
                 val session = Session(
                     id = take.sessionId, startEpochMs = take.startEpochMs, durationMs = take.durationMs,
-                    mode = if (lessonId != null) SessionMode.LESSON else take.config.sessionMode,
+                    mode = when {
+                        lessonId != null -> SessionMode.LESSON
+                        isReview -> SessionMode.REVIEW
+                        else -> take.config.sessionMode
+                    },
                     lessonId = lessonId, pieceId = pieceId,
                     exerciseId = exercise?.let { LearnRoutes.json.encodeToString(ExerciseSpec.serializer(), it) },
                     keyboardProfileId = keyboard?.id, overallScore = overall, summary = summary,
                 )
                 s.sessions.save(session, take.notes, path?.let { Recording(take.sessionId, it) })
-                pieceId?.let { updateReview(it, score.title, overall) }
                 saved = true
             }.onFailure { e -> _state.update { it.copy(message = "Couldn't save this take: ${e.message}") } }
         }
         val ts = TakeSummary(take.sessionId, overall, summary, take.passes, saved, heat)
         _state.update { it.copy(lastTake = ts, takes = (listOf(ts) + it.takes).take(20)) }
-    }
-
-    /** Repertoire maintenance: grade the piece's review item, or start one once it is played well. */
-    private suspend fun updateReview(pieceId: String, title: String, score: Double) {
-        val today = s.clock.epochDay()
-        val all = runCatching { s.reviews.observeAll().first() }.getOrDefault(emptyList())
-        val existing = all.find { it.kind == ReviewKind.PIECE && it.refId == pieceId }
-        val grade = when { score >= 95 -> 5; score >= 85 -> 4; score >= 70 -> 3; score >= 50 -> 2; else -> 1 }
-        if (existing != null) {
-            if (existing.dueEpochDay <= today) s.reviews.grade(existing.id, grade, today)
-        } else if (score >= 85) {
-            s.reviews.upsert(ReviewItem(id = "piece-$pieceId", kind = ReviewKind.PIECE, refId = pieceId, title = title, dueEpochDay = today + 1))
-        }
     }
 
     fun dismissResult() = _state.update { it.copy(lastTake = null) }
@@ -373,6 +375,7 @@ class StudioViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        releaseKeepAlive()
         controller.reset()
         s.sound.allNotesOff()
         super.onCleared()

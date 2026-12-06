@@ -1,5 +1,6 @@
 package app.keysagain.learn.common
 
+import app.keysagain.learn.music.ContentParams
 import app.keysagain.learn.music.LocalExercises
 import app.keysagain.learn.path.LocalCurriculum
 import app.keysagain.learn.practice.BasicScoringEngine
@@ -45,6 +46,8 @@ class LearnServices(
     val recordings: RecordingWriter,
     /** Dispatcher the live note stream is collected on (tests substitute a test dispatcher). */
     val inputDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Foreground service and audio warm-up (bound in :app); no-op in tests. */
+    val hooks: PracticeHooks = PracticeHooks.None,
 ) {
     @Inject constructor(
         input: NoteInput,
@@ -61,9 +64,11 @@ class LearnServices(
         coach: CoachService,
         clock: LearnClock,
         recordings: RecordingWriter,
+        hooks: Optional<PracticeHooks>,
     ) : this(
         input, output, synth.orElse(null), scoring.orElse(null), fingering.orElse(null), curriculum.orElse(null),
         exerciseGenerator.orElse(null), pieces, sessions, profiles, reviews, coach, clock, recordings,
+        hooks = hooks.orElse(PracticeHooks.None),
     )
 
     val scoring: ScoringEngine = scoring ?: BasicScoringEngine()
@@ -75,7 +80,7 @@ class LearnServices(
     fun generate(spec: ExerciseSpec): Score {
         val gen = exerciseGenerator
         if (gen != null && spec.generator in gen.generators) {
-            runCatching { return gen.generate(spec) }
+            runCatching { return gen.generate(ContentParams.forContent(spec)) }
         }
         return LocalExercises.generate(spec)
     }

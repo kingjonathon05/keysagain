@@ -47,7 +47,6 @@ android {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:designsystem"))
-    implementation(project(":core:testing")) // FakeKeyboard + fakes until every owner's real binding lands
     implementation(project(":core:midi"))
     implementation(project(":core:audio"))
     implementation(project(":core:notation"))
@@ -79,6 +78,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
+    testImplementation(project(":core:testing")) // recorded performances + goldens for the integration check
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)

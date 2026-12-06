@@ -20,10 +20,11 @@ import java.nio.channels.FileChannel
 import kotlin.coroutines.coroutineContext
 
 /**
- * Spotify Basic Pitch (Apache 2.0) on LiteRT. The model (`nmp.tflite`, ~250 KB) is looked up in
- * `assets/basic_pitch/nmp.tflite`, then `filesDir/models/basic_pitch/nmp.tflite`; fetch it with
- * `feature/importer/scripts/fetch_basic_pitch.sh`. When it is missing, [isAvailable] is false and callers fall
- * back to [MelodyPitchTracker].
+ * Spotify Basic Pitch (Apache 2.0) on LiteRT. The model (`nmp.tflite`, ~200 KB) is looked up in
+ * `filesDir/models/basic_pitch/nmp.tflite`, then the assets in [ASSET_PATHS]: the copy :core:midi bundles for
+ * mic chord detection (`models/basic_pitch_nmp.tflite`, the one shipped in the APK), then the optional
+ * `basic_pitch/nmp.tflite` from `feature/importer/scripts/fetch_basic_pitch.sh`. When none is present,
+ * [isAvailable] is false and callers fall back to [MelodyPitchTracker].
  */
 class BasicPitchTranscriber(private val context: Context) : NoteTranscriber {
     override val name = "Basic Pitch"
@@ -34,30 +35,32 @@ class BasicPitchTranscriber(private val context: Context) : NoteTranscriber {
     private fun locateModel(): ModelSource? {
         val file = File(context.filesDir, "models/basic_pitch/$MODEL_FILE")
         if (file.isFile && file.length() > 0) return ModelSource.FromFile(file)
-        return try {
-            context.assets.openFd("basic_pitch/$MODEL_FILE").use { ModelSource.FromAsset }
-        } catch (_: Exception) {
-            // Compressed or absent asset; a compressed asset still works through a stream copy.
-            try { context.assets.open("basic_pitch/$MODEL_FILE").use { ModelSource.FromAsset } } catch (_: Exception) { null }
+        for (path in ASSET_PATHS) {
+            // A compressed asset can't be opened as a file descriptor but still works through a stream copy.
+            val found = runCatching { context.assets.openFd(path).use { true } }.getOrElse {
+                runCatching { context.assets.open(path).use { true } }.getOrDefault(false)
+            }
+            if (found) return ModelSource.FromAsset(path)
         }
+        return null
     }
 
     private sealed interface ModelSource {
         data class FromFile(val file: File) : ModelSource
-        data object FromAsset : ModelSource
+        data class FromAsset(val path: String) : ModelSource
     }
 
     private fun loadModel(): ByteBuffer {
         return when (val src = locateModel() ?: error("Basic Pitch model not installed")) {
             is ModelSource.FromFile -> FileInputStream(src.file).channel.use { it.map(FileChannel.MapMode.READ_ONLY, 0, it.size()) }
-            ModelSource.FromAsset -> try {
-                context.assets.openFd("basic_pitch/$MODEL_FILE").use { fd ->
+            is ModelSource.FromAsset -> try {
+                context.assets.openFd(src.path).use { fd ->
                     FileInputStream(fd.fileDescriptor).channel.use { ch ->
                         ch.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) as MappedByteBuffer
                     }
                 }
             } catch (_: Exception) {
-                val bytes = context.assets.open("basic_pitch/$MODEL_FILE").use { it.readBytes() }
+                val bytes = context.assets.open(src.path).use { it.readBytes() }
                 ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.rewind() }
             }
         }
@@ -164,6 +167,8 @@ class BasicPitchTranscriber(private val context: Context) : NoteTranscriber {
 
     companion object {
         const val MODEL_FILE = "nmp.tflite"
+        /** Bundled by :core:midi (same official ICASSP 2022 model), then the optional importer copy. */
+        val ASSET_PATHS = listOf("models/basic_pitch_nmp.tflite", "basic_pitch/$MODEL_FILE")
         private const val TAG = "BasicPitch"
     }
 }

@@ -68,6 +68,8 @@ object LessonLauncher {
         val ref = lesson.contentRef.trim()
         val id = lesson.id
         LearnRoutes.decodeExercise(ref.removePrefix("exercise:"))?.let { return LearnRoutes.studio(exercise = it, mode = LearnRoutes.MODE_WAIT, lessonId = id) }
+        // :core:content's formats: exercise:<gen>?k=v&seed=n, theory:<topic>?level=n, posture:<topic>, gate:<STAGE>.
+        ContentRefs.route(ref, id)?.let { return it }
         val (kind, arg) = ref.substringBefore(':') to ref.substringAfter(':', "")
         return when {
             kind == "piece" -> LearnRoutes.studio(pieceId = arg, mode = LearnRoutes.MODE_WAIT, lessonId = id)

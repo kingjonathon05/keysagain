@@ -1,16 +1,20 @@
 package app.keysagain
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.keysagain.coach.coachGraph
+import app.keysagain.data.progress.ProgressEngine
 import app.keysagain.importer.importerGraph
 import app.keysagain.learn.learnGraph
 import app.keysagain.midi.midiGraph
@@ -23,6 +27,7 @@ import app.keysagain.ui.KeysAgainTheme
 import app.keysagain.ui.LocalKeyNav
 import app.keysagain.ui.Routes
 import app.keysagain.update.updateGraph
+import app.keysagain.update.work.UpdateNotifier
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -30,15 +35,29 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var noteInput: NoteInput
     @Inject lateinit var profiles: ProfileRepository
+    @Inject lateinit var progress: ProgressEngine
+
+    /** A route asked for by a notification (e.g. the update notification opens Routes.UPDATES). */
+    private val pendingRoute = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) pendingRoute.value = routeFrom(intent)
+        // Widget and watch tile show fresh streak/minutes from launch, not only after the next saved session.
+        progress.notifyListeners()
         val keyNav = KeyNavMapper(noteInput, profiles).intents(lifecycleScope)
         setContent {
             KeysAgainTheme {
                 val controller = rememberNavController()
                 val nav = remember(controller) { AppNavigator(controller) }
+                val route = pendingRoute.value
+                LaunchedEffect(route) {
+                    if (route != null) {
+                        nav.go(route)
+                        pendingRoute.value = null
+                    }
+                }
                 CompositionLocalProvider(LocalKeyNav provides keyNav) {
                     NavHost(controller, startDestination = Routes.HOME) {
                         learnGraph(nav)
@@ -55,4 +74,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        routeFrom(intent)?.let { pendingRoute.value = it }
+    }
+
+    private fun routeFrom(intent: Intent?): String? {
+        if (intent == null) return null
+        if (intent.data?.scheme == "keysagain" && intent.data?.host == "connections") return Routes.CONNECTIONS
+        return intent.getStringExtra(UpdateNotifier.EXTRA_OPEN_ROUTE)?.takeIf { it == Routes.UPDATES }
+    }
 }

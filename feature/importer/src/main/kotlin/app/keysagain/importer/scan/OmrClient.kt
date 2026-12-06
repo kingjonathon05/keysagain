@@ -32,35 +32,6 @@ interface BackendConfig {
     fun setBaseUrl(url: String?)
 }
 
-@Singleton
-class SharedPrefsBackendConfig @Inject constructor(@ApplicationContext context: Context) : BackendConfig {
-    private val prefs: SharedPreferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val _url = MutableStateFlow(prefs.getString(KEY_URL, null)?.takeIf { it.isNotBlank() })
-    private val _token = MutableStateFlow(prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() })
-    override val baseUrl = _url.asStateFlow()
-    override val authToken = _token.asStateFlow()
-    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-        when (key) {
-            KEY_URL -> _url.value = p.getString(KEY_URL, null)?.takeIf { it.isNotBlank() }
-            KEY_TOKEN -> _token.value = p.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
-        }
-    }
-
-    init { prefs.registerOnSharedPreferenceChangeListener(listener) }
-
-    override fun setBaseUrl(url: String?) {
-        val clean = url?.trim()?.trimEnd('/')?.takeIf { it.isNotBlank() }
-        prefs.edit().putString(KEY_URL, clean).apply()
-        _url.value = clean
-    }
-
-    companion object {
-        const val PREFS = "keysagain_backend"
-        const val KEY_URL = "base_url"
-        const val KEY_TOKEN = "auth_token"
-    }
-}
-
 data class OmrPage(val bytes: ByteArray, val mimeType: String, val fileName: String)
 
 sealed interface OmrResult {

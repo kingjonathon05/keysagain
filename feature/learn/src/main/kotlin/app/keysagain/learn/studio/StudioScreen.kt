@@ -1,5 +1,13 @@
 package app.keysagain.learn.studio
 
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CastConnected
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import app.keysagain.progress.cast.FallingNotesPresentation
+import app.keysagain.progress.cast.PresentationDisplay
+import app.keysagain.progress.cast.rememberPresentationHelper
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,6 +112,9 @@ fun StudioScreen(state: StudioState, live: LiveState, held: Set<Int>, vm: Studio
     val running = live.phase == Phase.COUNT_IN || live.phase == Phase.PLAYING
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val backUsedByScore = remember(state.score) { vm.scoreUsesBackKey() }
+    val cast = rememberPresentationHelper()
+    val castDisplays by (cast?.displays ?: remember { MutableStateFlow(emptyList<PresentationDisplay>()) }).collectAsState()
+    val castingOn by (cast?.showingOn ?: remember { MutableStateFlow<Int?>(null) }).collectAsState()
     OnKeyNav { k ->
         if (state.playback != null) {
             when (k) { KeyNav.Confirm -> vm.togglePlaybackAudio(); KeyNav.Back -> vm.closePlayback(); else -> Unit }
@@ -135,6 +146,14 @@ fun StudioScreen(state: StudioState, live: LiveState, held: Set<Int>, vm: Studio
                         tint = if (state.settings.showFingering) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Tune, contentDescription = "Practice settings") }
+                if (cast != null && castDisplays.isNotEmpty()) {
+                    IconButton(onClick = {
+                        if (castingOn != null) cast.dismiss() else cast.show { CastFallingNotes(vm) }
+                    }) {
+                        Icon(if (castingOn != null) Icons.Filled.CastConnected else Icons.Filled.Cast,
+                            contentDescription = if (castingOn != null) "Stop showing on the TV" else "Show falling notes on a TV or monitor")
+                    }
+                }
             }
         },
     ) { pad ->
@@ -406,4 +425,19 @@ private fun PlaybackPane(state: StudioState, pb: PlaybackState, vm: StudioViewMo
             }
         }
     }
+}
+
+/** Big falling notes on a second display (HDMI, screen mirroring, DeX), driven by the same take as the phone. */
+@Composable
+private fun CastFallingNotes(vm: StudioViewModel) {
+    val state by vm.state.collectAsState()
+    val live by vm.live.collectAsState()
+    val held by vm.heldNotes.collectAsState()
+    val score = state.score ?: return
+    val set = state.settings
+    val display = remember(score, set.hands, live.results, live.nextExpected, held, set.showFingering) {
+        NoteDisplayState(score, set.hands, live.results, live.nextExpected, held, set.showFingering)
+    }
+    val position = remember(vm) { vm.controller::positionTick }
+    FallingNotesPresentation(display, position, state.lowestNote, state.highestNote)
 }

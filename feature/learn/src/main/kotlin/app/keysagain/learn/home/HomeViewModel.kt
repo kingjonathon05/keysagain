@@ -146,7 +146,7 @@ class HomeViewModel @Inject constructor(private val s: LearnServices) : ViewMode
             LearnRoutes.decodeExercise(ref)?.let { return LearnRoutes.studio(exercise = it, mode = LearnRoutes.MODE_WAIT) }
             val review = runCatching { s.reviews.observeAll().first() }.getOrDefault(emptyList()).find { it.id == ref }
             if (review != null) return when (review.kind) {
-                ReviewKind.PIECE -> LearnRoutes.studio(pieceId = review.refId, mode = LearnRoutes.MODE_FLOW)
+                ReviewKind.PIECE -> LearnRoutes.studio(pieceId = review.refId, mode = SessionMode.REVIEW.name)
                 ReviewKind.CHORD -> LearnRoutes.theory("chords")
                 ReviewKind.INTERVAL -> LearnRoutes.ear("intervals")
                 ReviewKind.SCALE -> LearnRoutes.gym("scales")

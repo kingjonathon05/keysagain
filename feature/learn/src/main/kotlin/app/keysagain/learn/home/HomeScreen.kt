@@ -74,6 +74,7 @@ import app.keysagain.ui.KeyNav
 import app.keysagain.ui.LocalFeedbackColors
 import app.keysagain.ui.OnKeyNav
 import app.keysagain.ui.Routes
+import app.keysagain.update.ui.UpdateBanner
 import app.keysagain.ui.Spacing
 
 private data class ModuleLink(val title: String, val subtitle: String, val icon: ImageVector, val route: String)
@@ -161,6 +162,7 @@ fun HomeScreen(
 private fun Header(state: HomeState, go: (String) -> Unit) {
     val fb = LocalFeedbackColors.current
     Column(Modifier.fillMaxWidth().padding(bottom = Spacing.s)) {
+        UpdateBanner(onOpen = { go(Routes.UPDATES) }, modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.s))
         val name = state.profile.displayName.ifBlank { null }
         Text(if (name != null) "Welcome back, $name" else "Welcome back", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.padding(top = Spacing.s))
