@@ -90,7 +90,7 @@ private val modules = listOf(
     ModuleLink("Games", "Arcade, rhythm, daily", Icons.Filled.SportsEsports, Routes.GAMES),
     ModuleLink("Coach", "Plans and advice", Icons.Filled.SmartToy, Routes.COACH),
     ModuleLink("Progress", "Streaks, radar, history", Icons.Filled.AutoGraph, Routes.PROGRESS),
-    ModuleLink("Your songs", "Spotify wishlist", Icons.Filled.MusicNote, Routes.SONGS),
+    ModuleLink("Find Notes", "Search, library and Spotify", Icons.Filled.MusicNote, Routes.SONGS),
     ModuleLink("Import", "MusicXML, MIDI, scan", Icons.Filled.Download, Routes.IMPORT),
     ModuleLink("Placement test", "Find your level again", Icons.Filled.School, Routes.PLACEMENT),
     ModuleLink("Settings", "Keyboard, updates", Icons.Filled.Settings, Routes.SETTINGS),

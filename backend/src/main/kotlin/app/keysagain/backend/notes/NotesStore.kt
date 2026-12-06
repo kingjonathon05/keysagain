@@ -37,7 +37,8 @@ class NotesStore(private val db: Db, dataDir: Path, private val clock: () -> Lon
                 SourceRow(NotesSource.valueOf(it.getString("source")), it.getInt("enabled") != 0, it.getInt("weight"), it.longOrNull("last_ok_ms"), it.getString("last_error"))
             }
         }.associateBy { it.source }
-        return AUTOMATIC.map { rows[it] ?: SourceRow(it, true, DEFAULT_WEIGHTS.getValue(it), null, null) }
+        // BitMidi starts off: its robots.txt disallows /uploads/, where every file lives, so it can list but never download.
+        return AUTOMATIC.map { rows[it] ?: SourceRow(it, it != NotesSource.BITMIDI, DEFAULT_WEIGHTS.getValue(it), null, null) }
     }
 
     fun source(s: NotesSource): SourceRow = sources().firstOrNull { it.source == s } ?: SourceRow(s, false, 0, null, null)

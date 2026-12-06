@@ -141,7 +141,7 @@ fun LibraryRoute(nav: AppNavigator, vm: LibraryViewModel = hiltViewModel()) {
     LearnScreen("Library", onBack = nav::back, actions = {
         IconButton(onClick = { nav.go(Routes.IMPORT) }) { Icon(Icons.Filled.Download, contentDescription = "Import MusicXML or MIDI") }
         IconButton(onClick = { nav.go(Routes.SCAN) }) { Icon(Icons.Filled.CameraAlt, contentDescription = "Scan sheet music") }
-        IconButton(onClick = { nav.go(Routes.SONGS) }) { Icon(Icons.Filled.MusicNote, contentDescription = "Your songs") }
+        IconButton(onClick = { nav.go(Routes.SONGS) }) { Icon(Icons.Filled.MusicNote, contentDescription = "Find Notes") }
     }) { pad ->
         Adaptive(Modifier.padding(pad)) { layout ->
             if (layout.twoPane) {

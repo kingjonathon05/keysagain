@@ -57,7 +57,10 @@ class TestEnv(
     )
     val db = Db(dir.resolve("test.db"))
     val http = HttpClient(MockEngine { req -> outbound += req; handler(req) }) { expectSuccess = false }
-    val backend = Backend(config, db, http, clock = { now.get() }, notesConnectors = connectors)
+    val backend = Backend(config, db, http, clock = { now.get() }, notesConnectors = connectors).also {
+        // BitMidi is off by default in production (robots.txt blocks its files); tests exercise it switched on.
+        it.notes.store.setSource(app.keysagain.model.NotesSource.BITMIDI, true, null)
+    }
 
     fun run(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application { keysAgainModule(backend) }

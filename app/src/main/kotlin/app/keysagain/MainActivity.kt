@@ -83,6 +83,8 @@ class MainActivity : ComponentActivity() {
     private fun routeFrom(intent: Intent?): String? {
         if (intent == null) return null
         if (intent.data?.scheme == "keysagain" && intent.data?.host == "connections") return Routes.CONNECTIONS
+        // Find Notes "find all" finished notification.
+        if (intent.getStringExtra("keysagain.open")?.startsWith("find-notes") == true) return Routes.SONGS
         return intent.getStringExtra(UpdateNotifier.EXTRA_OPEN_ROUTE)?.takeIf { it == Routes.UPDATES }
     }
 }

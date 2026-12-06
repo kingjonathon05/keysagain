@@ -165,7 +165,7 @@ enum class TopRange(val spotifyParam: String) { SHORT("short_term"), MEDIUM("med
 
 @Serializable
 data class FindNotesSettings(
-    val enabledSources: Set<NotesSource> = NotesSource.entries.filter { it.automatic }.toSet(),
+    val enabledSources: Set<NotesSource> = NotesSource.entries.filter { it.automatic && it != NotesSource.BITMIDI }.toSet(),
     val autoSaveThreshold: Int = 85,
     val topRange: TopRange = TopRange.MEDIUM,
     val pianoOnly: Boolean = false,
