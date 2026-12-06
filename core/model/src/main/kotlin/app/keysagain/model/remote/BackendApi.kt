@@ -105,6 +105,8 @@ data class SyncPushRequest(
     val plans: List<Stamped<DailyPlan>> = emptyList(),
     val songs: List<Stamped<Song>> = emptyList(),
     val profile: Stamped<UserProfile>? = null,
+    /** Find Notes library + match edits (contract addition). */
+    val findNotes: FindNotesSyncPush? = null,
 )
 
 @Serializable
@@ -128,6 +130,8 @@ data class SyncPullResponse(
     val sessions: List<Stamped<SessionRecord>> = emptyList(),
     val messages: List<Stamped<CoachMessage>> = emptyList(),
     val serverTimeMs: Long,
+    /** Find Notes library, picked Spotify songs and find-all status (contract addition). */
+    val findNotes: FindNotesSyncPull? = null,
 )
 
 // ---------- Spotify ----------
