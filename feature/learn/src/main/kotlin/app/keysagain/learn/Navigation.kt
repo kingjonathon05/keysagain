@@ -1,23 +1,28 @@
 package app.keysagain.learn
 
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
 import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import app.keysagain.learn.common.LearnRoutes
+import app.keysagain.learn.home.HomeRoute
+import app.keysagain.learn.studio.StudioRoute
 import app.keysagain.ui.AppNavigator
-import app.keysagain.ui.AppScreen
-import app.keysagain.ui.NotBuiltYet
 import app.keysagain.ui.Routes
 
-/** Registers this module's routes. Step-zero stub: replace each placeholder with the real screen. */
+private fun optional(vararg names: String) = names.map { navArgument(it) { type = NavType.StringType; nullable = true; defaultValue = null } }
+
+/** Registers :feature:learn's routes. */
 fun NavGraphBuilder.learnGraph(nav: AppNavigator) {
-    composable(Routes.HOME) { AppScreen("Keys Again", onBack = null) { NotBuiltYet("HOME", it) } }
-    composable(Routes.PLACEMENT) { AppScreen("PLACEMENT", onBack = nav::back) { NotBuiltYet("PLACEMENT", it) } }
-    composable(Routes.PATH) { AppScreen("PATH", onBack = nav::back) { NotBuiltYet("PATH", it) } }
-    composable(Routes.STUDIO) { AppScreen("STUDIO", onBack = nav::back) { NotBuiltYet("STUDIO", it) } }
-    composable(Routes.LIBRARY) { AppScreen("LIBRARY", onBack = nav::back) { NotBuiltYet("LIBRARY", it) } }
-    composable(Routes.GYM) { AppScreen("GYM", onBack = nav::back) { NotBuiltYet("GYM", it) } }
-    composable(Routes.THEORY) { AppScreen("THEORY", onBack = nav::back) { NotBuiltYet("THEORY", it) } }
-    composable(Routes.EAR) { AppScreen("EAR", onBack = nav::back) { NotBuiltYet("EAR", it) } }
-    composable(Routes.SIGHT_READING) { AppScreen("SIGHT_READING", onBack = nav::back) { NotBuiltYet("SIGHT_READING", it) } }
-    composable(Routes.IMPROV) { AppScreen("IMPROV", onBack = nav::back) { NotBuiltYet("IMPROV", it) } }
-    composable(Routes.GAMES) { AppScreen("GAMES", onBack = nav::back) { NotBuiltYet("GAMES", it) } }
+    composable(Routes.HOME) { HomeRoute(nav) }
+    composable(LearnRoutes.STUDIO_PATTERN, arguments = optional(LearnRoutes.ARG_PIECE, LearnRoutes.ARG_EXERCISE, LearnRoutes.ARG_MODE, LearnRoutes.ARG_LESSON)) { StudioRoute(nav) }
+    composable(Routes.PLACEMENT) { app.keysagain.learn.placement.PlacementRoute(nav) }
+    composable(Routes.PATH) { app.keysagain.learn.path.PathRoute(nav) }
+    composable(Routes.LIBRARY) { app.keysagain.learn.library.LibraryRoute(nav) }
+    composable(LearnRoutes.GYM_PATTERN, arguments = optional(LearnRoutes.ARG_CATEGORY, LearnRoutes.ARG_LESSON)) { app.keysagain.learn.gym.GymRoute(nav) }
+    composable(LearnRoutes.THEORY_PATTERN, arguments = optional(LearnRoutes.ARG_TOPIC, LearnRoutes.ARG_LESSON)) { app.keysagain.learn.theory.TheoryRoute(nav) }
+    composable(LearnRoutes.EAR_PATTERN, arguments = optional(LearnRoutes.ARG_TOPIC, LearnRoutes.ARG_LESSON)) { app.keysagain.learn.ear.EarRoute(nav) }
+    composable(LearnRoutes.SIGHT_PATTERN, arguments = optional(LearnRoutes.ARG_LEVEL, LearnRoutes.ARG_LESSON)) { app.keysagain.learn.sight.SightReadingRoute(nav) }
+    composable(Routes.IMPROV) { app.keysagain.learn.improv.ImprovRoute(nav) }
+    composable(LearnRoutes.GAMES_PATTERN, arguments = optional(LearnRoutes.ARG_TOPIC)) { app.keysagain.learn.games.GamesRoute(nav) }
 }
