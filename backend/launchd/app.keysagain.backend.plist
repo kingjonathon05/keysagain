@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Runs the Keys Again backend at login and restarts it if it stops.
+  1. ./gradlew :backend:buildFatJar
+  2. mkdir -p ~/.keysagain/bin ~/.keysagain/logs && cp backend/build/libs/keysagain-backend.jar ~/.keysagain/bin/
+  3. Replace YOUR_USER below (and the java path if you use another JDK 17+), then:
+     cp backend/launchd/app.keysagain.backend.plist ~/Library/LaunchAgents/
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.keysagain.backend.plist
+  Restart after an update: launchctl kickstart -k gui/$(id -u)/app.keysagain.backend
+  Settings come from ~/.keysagain/backend.env (never put secrets in this file).
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>app.keysagain.backend</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java</string>
+        <string>-Xmx512m</string>
+        <string>--enable-native-access=ALL-UNNAMED</string>
+        <string>-jar</string>
+        <string>/Users/YOUR_USER/.keysagain/bin/keysagain-backend.jar</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>KEYSAGAIN_ENV_FILE</key>
+        <string>/Users/YOUR_USER/.keysagain/backend.env</string>
+    </dict>
+    <key>WorkingDirectory</key>
+    <string>/Users/YOUR_USER/.keysagain</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>/Users/YOUR_USER/.keysagain/logs/backend.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/YOUR_USER/.keysagain/logs/backend.err.log</string>
+</dict>
+</plist>
