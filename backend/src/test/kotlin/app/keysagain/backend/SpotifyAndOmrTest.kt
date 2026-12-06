@@ -1,7 +1,6 @@
 package app.keysagain.backend
 
 import app.keysagain.backend.sync.RecordType
-import app.keysagain.model.Song
 import app.keysagain.model.remote.SpotifyLoginUrl
 import app.keysagain.model.remote.SpotifyStatus
 import io.ktor.client.engine.mock.respond
@@ -31,26 +30,24 @@ class SpotifyAndOmrTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
 
     private fun track(id: String, name: String, artist: String) =
-        """{"track":{"type":"track","id":"$id","name":"$name","is_local":false,"artists":[{"name":"$artist"}],"album":{"images":[{"url":"https://i/640","width":640},{"url":"https://i/64","width":64}]}}}"""
+        """{"track":{"type":"track","id":"$id","name":"$name","duration_ms":200000,"is_local":false,"artists":[{"name":"$artist"}],"album":{"images":[{"url":"https://i/640","width":640},{"url":"https://i/64","width":64}]}}}"""
 
     private fun spotifyEnv() = TestEnv({ it.copy(spotifyClientId = "cid", spotifyClientSecret = "secret") }) { req ->
         val path = req.url.encodedPath
         when {
-            path == "/api/token" -> respond("""{"access_token":"at","token_type":"Bearer","expires_in":3600,"refresh_token":"rt"}""", HttpStatusCode.OK, json)
+            path == "/api/token" -> respond("""{"access_token":"at","token_type":"Bearer","expires_in":3600,"refresh_token":"rt","scope":"playlist-read-private user-top-read user-read-recently-played"}""", HttpStatusCode.OK, json)
             path.endsWith("/me") -> respond("""{"id":"jk","display_name":"Jonathon"}""", HttpStatusCode.OK, json)
-            path.endsWith("/me/tracks") && req.url.parameters["offset"] == null ->
-                respond("""{"items":[${track("t1", "Clocks", "Coldplay")}],"next":"https://api.spotify.com/v1/me/tracks?offset=1&limit=50"}""", HttpStatusCode.OK, json)
-            path.endsWith("/me/tracks") -> respond("""{"items":[${track("t2", "River Flows in You", "Yiruma")}],"next":null}""", HttpStatusCode.OK, json)
-            path.endsWith("/me/playlists") -> respond("""{"items":[{"id":"p1","name":"Piano"}],"next":null}""", HttpStatusCode.OK, json)
-            path.endsWith("/playlists/p1/items") -> respond("""{"error":{"status":404}}""", HttpStatusCode.NotFound, json)
-            path.endsWith("/playlists/p1/tracks") ->
-                respond("""{"items":[${track("t1", "Clocks", "Coldplay")},${track("t3", "Gymnopedie No.1", "Satie")},{"track":{"type":"episode","id":"e1","name":"Pod"}}],"next":null}""", HttpStatusCode.OK, json)
+            path.endsWith("/me/tracks") -> error("liked songs must not be imported any more")
+            path.endsWith("/me/playlists") -> respond("""{"items":[{"id":"pianoplaylist1","name":"Piano","tracks":{"total":3}},{"id":"chillplaylist1","name":"Chill","tracks":{"total":1}}],"next":null}""", HttpStatusCode.OK, json)
+            path.endsWith("/playlists/pianoplaylist1/items") -> respond("""{"error":{"status":404}}""", HttpStatusCode.NotFound, json)
+            path.endsWith("/playlists/pianoplaylist1/tracks") ->
+                respond("""{"items":[${track("track000001", "Clocks", "Coldplay")},${track("track000003", "Gymnopedie No.1", "Satie")},{"track":{"type":"episode","id":"e1","name":"Pod"}}],"next":null}""", HttpStatusCode.OK, json)
             else -> error("unexpected ${req.url}")
         }
     }
 
     @Test
-    fun `sign-in with PKCE then import liked songs and playlists`() {
+    fun `sign-in with PKCE asks for ranking scopes and imports nothing until playlists are followed`() {
         val e = spotifyEnv()
         e.run {
             val dev = pairDevice(e)
@@ -65,15 +62,14 @@ class SpotifyAndOmrTest {
             assertEquals("accounts.spotify.com", authorize.host)
             assertEquals("S256", authorize.parameters["code_challenge_method"])
             assertEquals("$BASE/api/spotify/callback", authorize.parameters["redirect_uri"])
+            assertTrue(authorize.parameters["scope"]!!.split(' ').containsAll(listOf("user-top-read", "user-read-recently-played")))
             val state = authorize.parameters["state"]!!
 
             val cb = nr.get("/api/spotify/callback?code=abc&state=$state")
             assertTrue(cb.bodyAsText().contains("Spotify connected"))
-            // The import runs in the background; run one synchronously to make the test deterministic.
-            runBlocking { e.backend.spotify.importNow() }
-            val songs = e.backend.records.all(RecordType.SONG, Song.serializer()).map { it.stamped.value }
-            assertEquals(setOf("t1", "t2", "t3"), songs.map { it.spotifyTrackId }.toSet())
-            assertEquals("https://i/64", songs.first { it.spotifyTrackId == "t1" }.albumArtUrl)
+            runBlocking { e.backend.spotify.refreshFollowed() }
+            // Your picks only: nothing is imported before a playlist is followed.
+            assertEquals(0, e.backend.records.count(RecordType.SONG))
 
             val tokenCall = e.outbound.first { it.url.encodedPath == "/api/token" }
             assertTrue(tokenCall.headers[HttpHeaders.Authorization]!!.startsWith("Basic "))
@@ -81,7 +77,7 @@ class SpotifyAndOmrTest {
             val status = McpJson.decodeFromString(SpotifyStatus.serializer(), getAuthed("/api/spotify/status", dev.deviceToken).bodyAsText())
             assertTrue(status.connected)
             assertEquals("Jonathon", status.displayName)
-            assertEquals(3, status.importedSongs)
+            assertEquals(null, status.lastError)
 
             // A reused state is refused.
             assertTrue(nr.get("/api/spotify/callback?code=abc&state=$state").bodyAsText().contains("Couldn't connect"))

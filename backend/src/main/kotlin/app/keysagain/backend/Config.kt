@@ -40,6 +40,10 @@ data class BackendConfig(
     val omrTimeoutSeconds: Long = 300,
     val timeZone: ZoneId = ZoneId.systemDefault(),
     val pairCodeTtlMinutes: Long = 10,
+    /** Find Notes: minimum gap between two requests to the same site (never below 1.5 s from the env file). */
+    val notesPoliteDelayMs: Long = 1500,
+    /** Find Notes: run the daily playlist refresh / find-all / cache purge loop (off in tests). */
+    val notesBackgroundJobs: Boolean = true,
 ) {
     val llmConfigured get() = !anthropicApiKey.isNullOrBlank()
     val spotifyConfigured get() = !spotifyClientId.isNullOrBlank()
@@ -95,6 +99,7 @@ data class BackendConfig(
                 omrTimeoutSeconds = s("OMR_TIMEOUT_SECONDS")?.toLong() ?: d.omrTimeoutSeconds,
                 timeZone = s("KEYSAGAIN_TIME_ZONE")?.let(ZoneId::of) ?: d.timeZone,
                 pairCodeTtlMinutes = s("PAIR_CODE_TTL_MINUTES")?.toLong() ?: d.pairCodeTtlMinutes,
+                notesPoliteDelayMs = (s("NOTES_POLITE_DELAY_MS")?.toLong() ?: d.notesPoliteDelayMs).coerceAtLeast(1500),
             )
         }
 

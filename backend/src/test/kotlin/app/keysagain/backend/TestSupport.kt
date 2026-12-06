@@ -1,5 +1,6 @@
 package app.keysagain.backend
 
+import app.keysagain.backend.notes.NotesConnector
 import app.keysagain.model.remote.PairRequest
 import app.keysagain.model.remote.PairResponse
 import io.ktor.client.HttpClient
@@ -37,6 +38,7 @@ const val BASE = "https://keys.example.test"
 /** A backend wired with a temp database, a controllable clock and a fake outbound HTTP engine. */
 class TestEnv(
     configure: (BackendConfig) -> BackendConfig = { it },
+    connectors: List<NotesConnector>? = emptyList(),
     val handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { error("Unexpected outbound call to ${it.url}") },
 ) {
     val now = AtomicLong(1_765_000_000_000L) // 2025-12-06
@@ -49,11 +51,13 @@ class TestEnv(
             adminPassword = ADMIN_PW,
             oauthSigningKey = "test-signing-key-that-is-long-enough-0123456789",
             timeZone = ZoneOffset.UTC,
+            notesPoliteDelayMs = 0,
+            notesBackgroundJobs = false,
         ),
     )
     val db = Db(dir.resolve("test.db"))
     val http = HttpClient(MockEngine { req -> outbound += req; handler(req) }) { expectSuccess = false }
-    val backend = Backend(config, db, http) { now.get() }
+    val backend = Backend(config, db, http, clock = { now.get() }, notesConnectors = connectors)
 
     fun run(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application { keysAgainModule(backend) }

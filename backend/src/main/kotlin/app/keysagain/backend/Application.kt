@@ -6,7 +6,19 @@ import app.keysagain.backend.auth.OAuthException
 import app.keysagain.backend.auth.oauthRoutes
 import app.keysagain.backend.llm.LlmService
 import app.keysagain.backend.mcp.McpCaller
+import app.keysagain.backend.mcp.NotesTools
 import app.keysagain.backend.mcp.PracticeTools
+import app.keysagain.backend.notes.NotesConnector
+import app.keysagain.backend.notes.NotesService
+import app.keysagain.backend.notes.notesRoutes
+import app.keysagain.backend.spotify.spotifyPickRoutes
+import app.keysagain.model.MatchStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import app.keysagain.backend.mcp.mcpRoutes
 import app.keysagain.backend.omr.OmrService
 import app.keysagain.backend.spotify.SpotifyService
@@ -72,14 +84,42 @@ class Backend(
     val db: Db,
     httpClient: HttpClient,
     val clock: () -> Long = System::currentTimeMillis,
+    notesConnectors: List<NotesConnector>? = null,
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     val auth = AuthService(config, db, clock)
     val records = RecordStore(db, McpJson)
-    val sync = SyncService(records, clock)
+    val notes = NotesService(db, records, httpClient, config.dataDir, clock, scope, config.notesPoliteDelayMs, notesConnectors)
+    val sync = SyncService(records, clock) { notes.findAll.status() }
     val llm = LlmService(config, db, httpClient, clock)
-    val spotify = SpotifyService(config, db, records, httpClient, clock)
+    val spotify = SpotifyService(config, db, notes.picked, httpClient, clock, scope).also { sp ->
+        // New picks (followed playlists, single songs) are searched in the background.
+        sp.onNewPicks = { ids -> notes.findAll.start(notes.findAll.lastRequest().copy(spotifyTrackIds = ids, force = false)) }
+    }
     val omr = OmrService(config)
     val practice = PracticeTools(records, config.timeZone, clock)
+    val notesTools = NotesTools(notes, spotify)
+
+    /** Every 30 minutes: daily playlist refresh + search of unsearched picks + cache purge; one catalogue page warm-up. */
+    fun startBackgroundJobs(): Job = scope.launch {
+        val log = LoggerFactory.getLogger("keysagain.jobs")
+        var lastDaily = 0L
+        while (isActive) {
+            try {
+                if (clock() - lastDaily >= SpotifyService.DAY_MS) {
+                    lastDaily = clock()
+                    if (spotify.status().connected) runCatching { spotify.refreshFollowed() }.onFailure { log.warn("Playlist refresh: {}", it.message) }
+                    val unsearched = notes.picked.all().filter { it.match.status == MatchStatus.NOT_SEARCHED }.map { it.spotifyTrackId }
+                    if (unsearched.isNotEmpty()) notes.findAll.start(notes.findAll.lastRequest().copy(spotifyTrackIds = unsearched))
+                }
+                notes.housekeeping()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.warn("Background job failed: {}", e.toString())
+            }
+            delay(30 * 60_000L)
+        }
+    }
 }
 
 fun Application.keysAgainModule(b: Backend) {
@@ -149,7 +189,7 @@ fun Application.keysAgainModule(b: Backend) {
 
         authenticate("mcp") {
             route("/mcp") {
-                mcpRoutes({ call.principal<McpCaller>()!! }, b.practice, BACKEND_VERSION)
+                mcpRoutes({ call.principal<McpCaller>()!! }, b.practice, BACKEND_VERSION, b.notesTools)
             }
         }
 
@@ -175,7 +215,7 @@ fun Application.keysAgainModule(b: Backend) {
                 b.spotify.handleCallback(q["code"].orEmpty(), q["state"].orEmpty())
                 page(
                     "Spotify connected",
-                    """<h1>Spotify connected</h1><div class="card"><p class="ok">Your liked songs and playlists are being added to your wishlist.</p>
+                    """<h1>Spotify connected</h1><div class="card"><p class="ok">Pick the playlists and songs you want on the Spotify tab of Find Notes.</p>
 <p>Switch back to Keys Again. The Connections screen updates by itself.</p>
 <p><a href="keysagain://connections?spotify=connected">Open Keys Again</a></p></div>""",
                 )
@@ -217,7 +257,7 @@ fun Application.keysAgainModule(b: Backend) {
                     val p = call.principal<DevicePrincipal>()!!
                     val since = call.request.queryParameters["since"]?.toLongOrNull() ?: 0
                     val res = withContext(Dispatchers.IO) {
-                        b.spotify.importIfStale()
+                        b.spotify.refreshIfStale()
                         b.sync.pull(p.deviceId, since)
                     }
                     call.respond(res)
@@ -225,7 +265,7 @@ fun Application.keysAgainModule(b: Backend) {
                 post("/spotify/login-url") { call.respond(withContext(Dispatchers.IO) { b.spotify.loginUrl() }) }
                 get("/spotify/status") { call.respond(withContext(Dispatchers.IO) { b.spotify.status() }) }
                 post("/spotify/import") {
-                    withContext(Dispatchers.IO) { b.spotify.startImport() }
+                    withContext(Dispatchers.IO) { b.spotify.startRefresh() }
                     call.respond(withContext(Dispatchers.IO) { b.spotify.status() })
                 }
                 post("/spotify/disconnect") {
@@ -233,6 +273,8 @@ fun Application.keysAgainModule(b: Backend) {
                     call.respond(withContext(Dispatchers.IO) { b.spotify.status() })
                 }
                 post("/omr") { omr(b) }
+                notesRoutes(b)
+                spotifyPickRoutes(b)
             }
         }
     }

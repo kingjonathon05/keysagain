@@ -39,3 +39,15 @@ Notes:
 | [LiteRT](https://ai.google.dev/edge/litert) (`com.google.ai.edge.litert:litert`) | Runs Basic Pitch | Apache 2.0 | Google Maven |
 | [CameraX](https://developer.android.com/jetpack/androidx/releases/camera) | Page capture and posture camera | Apache 2.0 | Google Maven |
 | [Audiveris](https://github.com/Audiveris/audiveris) (via the backend's `POST /api/omr`) | Optical music recognition of scans and PDFs | AGPL 3.0 (runs on the backend only, not linked into the app) | Workstream 9's backend |
+
+## Find Notes backend (`:backend`, `:core:songmatch`)
+
+| Component | Use | Licence | Source |
+| --- | --- | --- | --- |
+| [jsoup](https://jsoup.org) `org.jsoup:jsoup:1.21.2` | Lenient HTML parser for the source connectors | MIT | Maven Central |
+
+The connectors read public search pages of BitMidi, FreeMidi, MidiWorld, VGMusic and the Mutopia Project (no APIs
+exist); see docs/BACKEND_API.md › Find Notes. Downloaded MIDI files are third-party works cached for the owner's
+personal practice only and are never committed or re-published. The HTML fixtures in `backend/src/test/resources/notes/`
+are trimmed copies of those sites' search pages (structure only), kept for parser tests. Mutopia pieces carry their own
+licences (public domain or Creative Commons), shown in `NotesSearchResult.licence`.

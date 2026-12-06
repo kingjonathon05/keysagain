@@ -11,6 +11,9 @@ import kotlinx.serialization.json.Json
 /** Record types kept in the `records` table. The id scheme per type is documented in docs/BACKEND_API.md. */
 enum class RecordType(val key: String) {
     SESSION("session"), SKILL("skill"), REVIEW("review"), PLAN("plan"), SONG("song"), PROFILE("profile"), MESSAGE("message"),
+
+    /** Find Notes: [app.keysagain.model.LibrarySong] by id, [app.keysagain.model.SongFile] by id, [app.keysagain.model.PickedSong] by Spotify track id. */
+    LIBRARY_SONG("library_song"), SONG_FILE("song_file"), PICKED("picked"),
 }
 
 /** Who wrote a record: "device:<id>", "mcp:<client name>" or "spotify". Pulls skip a device's own writes. */
@@ -18,6 +21,9 @@ object Origins {
     fun device(id: String) = "device:$id"
     fun mcp(clientName: String) = "mcp:$clientName"
     const val SPOTIFY = "spotify"
+
+    /** Server-side jobs (Find Notes find-all, match actions). */
+    const val BACKEND = "backend"
 }
 
 data class StoredRecord<T>(val id: String, val stamped: Stamped<T>, val origin: String, val seq: Long)
@@ -40,6 +46,23 @@ class RecordStore(private val db: Db, private val json: Json) {
             type.key, id, json.encodeToString(ser, value.value), value.updatedAtMs, value.deleted, origin, seq,
         )
         true
+    }
+
+    /**
+     * Server-side write that always lands: stamped now, or 1 ms after the stored copy if the clock hasn't moved on, so
+     * the newest edit still wins. Returns the stamp used.
+     */
+    fun <T> upsert(type: RecordType, id: String, value: T, ser: KSerializer<T>, origin: String, now: Long, deleted: Boolean = false): Stamped<T> = db.tx {
+        val existing = queryOne("SELECT updated_at_ms FROM records WHERE type=? AND id=?", type.key, id) { it.getLong(1) }
+        val stamp = if (existing != null && existing >= now) existing + 1 else now
+        val seq = queryOne("SELECT COALESCE(MAX(seq),0)+1 FROM records") { it.getLong(1) }!!
+        update(
+            """INSERT INTO records(type,id,json,updated_at_ms,deleted,origin,seq) VALUES(?,?,?,?,?,?,?)
+               ON CONFLICT(type,id) DO UPDATE SET json=excluded.json, updated_at_ms=excluded.updated_at_ms,
+               deleted=excluded.deleted, origin=excluded.origin, seq=excluded.seq""",
+            type.key, id, json.encodeToString(ser, value), stamp, deleted, origin, seq,
+        )
+        Stamped(value, stamp, deleted)
     }
 
     /** Inserts only if no record with this id exists (used by imports that must not override phone edits). */
