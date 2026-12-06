@@ -1,0 +1,27 @@
+{
+    "fixture": "ode-to-joy-wrong-notes",
+    "summary": {
+        "notesExpected": 30,
+        "notesCorrect": 23,
+        "wrongNotes": 7,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": -1.25,
+        "timingStdDevMs": 5.348,
+        "accuracy": 0.767,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            0,
+            1,
+            2
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "PERFECT": 23,
+        "WRONG_NOTE": 7
+    },
+    "results": 30
+}

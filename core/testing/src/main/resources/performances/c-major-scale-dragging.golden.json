@@ -1,0 +1,27 @@
+{
+    "fixture": "c-major-scale-dragging",
+    "summary": {
+        "notesExpected": 8,
+        "notesCorrect": 8,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": 100.156,
+        "timingStdDevMs": 53.744,
+        "accuracy": 1.0,
+        "timingScore": 0.744,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            1,
+            0
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "CORRECT": 6,
+        "LATE": 6,
+        "PERFECT": 2
+    },
+    "results": 8
+}

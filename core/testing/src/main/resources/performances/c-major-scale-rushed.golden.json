@@ -1,0 +1,27 @@
+{
+    "fixture": "c-major-scale-rushed",
+    "summary": {
+        "notesExpected": 8,
+        "notesCorrect": 8,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": -95.703,
+        "timingStdDevMs": 53.907,
+        "accuracy": 1.0,
+        "timingScore": 0.764,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            1,
+            0
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "CORRECT": 5,
+        "EARLY": 5,
+        "PERFECT": 3
+    },
+    "results": 8
+}

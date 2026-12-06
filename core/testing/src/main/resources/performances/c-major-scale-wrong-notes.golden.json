@@ -1,0 +1,26 @@
+{
+    "fixture": "c-major-scale-wrong-notes",
+    "summary": {
+        "notesExpected": 8,
+        "notesCorrect": 6,
+        "wrongNotes": 2,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": 2.604,
+        "timingStdDevMs": 4.366,
+        "accuracy": 0.75,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            0,
+            1
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "PERFECT": 6,
+        "WRONG_NOTE": 2
+    },
+    "results": 8
+}

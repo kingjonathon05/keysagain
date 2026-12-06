@@ -1,0 +1,29 @@
+{
+    "fixture": "chord-progression-dragging",
+    "summary": {
+        "notesExpected": 33,
+        "notesCorrect": 33,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": 134.549,
+        "timingStdDevMs": 53.55,
+        "accuracy": 1.0,
+        "timingScore": 0.584,
+        "dynamicsScore": 0.915,
+        "weakMeasures": [
+            1,
+            2,
+            3,
+            0
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "CORRECT": 29,
+        "LATE": 29,
+        "PERFECT": 4
+    },
+    "results": 33
+}

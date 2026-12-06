@@ -1,0 +1,25 @@
+{
+    "fixture": "c-major-scale-missed-notes",
+    "summary": {
+        "notesExpected": 8,
+        "notesCorrect": 7,
+        "wrongNotes": 0,
+        "missedNotes": 1,
+        "extraNotes": 0,
+        "meanTimingErrorMs": -2.321,
+        "timingStdDevMs": 4.261,
+        "accuracy": 0.875,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            1
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "MISSED": 1,
+        "PERFECT": 7
+    },
+    "results": 8
+}

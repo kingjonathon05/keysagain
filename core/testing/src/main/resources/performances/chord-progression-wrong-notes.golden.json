@@ -1,0 +1,27 @@
+{
+    "fixture": "chord-progression-wrong-notes",
+    "summary": {
+        "notesExpected": 33,
+        "notesCorrect": 25,
+        "wrongNotes": 8,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": -0.977,
+        "timingStdDevMs": 5.401,
+        "accuracy": 0.758,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            0,
+            1,
+            2
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "PERFECT": 25,
+        "WRONG_NOTE": 8
+    },
+    "results": 33
+}

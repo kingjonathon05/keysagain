@@ -1,0 +1,29 @@
+{
+    "fixture": "ode-to-joy-dragging",
+    "summary": {
+        "notesExpected": 30,
+        "notesCorrect": 30,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": 132.5,
+        "timingStdDevMs": 51.523,
+        "accuracy": 1.0,
+        "timingScore": 0.599,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            1,
+            2,
+            3,
+            0
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "CORRECT": 26,
+        "LATE": 26,
+        "PERFECT": 4
+    },
+    "results": 30
+}

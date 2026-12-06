@@ -1,0 +1,26 @@
+{
+    "fixture": "ode-to-joy-missed-notes",
+    "summary": {
+        "notesExpected": 30,
+        "notesCorrect": 24,
+        "wrongNotes": 0,
+        "missedNotes": 6,
+        "extraNotes": 0,
+        "meanTimingErrorMs": -1.875,
+        "timingStdDevMs": 5.154,
+        "accuracy": 0.8,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            3,
+            1
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "MISSED": 6,
+        "PERFECT": 24
+    },
+    "results": 30
+}
