@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="midi_practice_channel">Practice</string>
+    <string name="midi_practice_channel_desc">Keeps your keyboard connected and the metronome running while you practise.</string>
+    <string name="midi_practice_connected">Listening to %1$s</string>
+    <string name="midi_practice_listening">Listening for your keyboard</string>
+</resources>
