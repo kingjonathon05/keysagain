@@ -1,0 +1,4 @@
+<resources>
+    <string name="wear_app_name">Keys Again</string>
+    <string name="wear_tile_label">Practice streak</string>
+</resources>

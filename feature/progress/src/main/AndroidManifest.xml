@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Daily practice reminders (requested at runtime on Android 13+ from the Progress screen). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <receiver
+            android:name="app.keysagain.progress.widget.StreakWidgetReceiver"
+            android:exported="true"
+            android:label="@string/progress_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/progress_streak_widget_info" />
+        </receiver>
+    </application>
+</manifest>

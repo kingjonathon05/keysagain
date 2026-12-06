@@ -1,0 +1,4 @@
+<resources>
+    <string name="progress_widget_label">Practice streak</string>
+    <string name="progress_widget_description">Your streak, today\'s minutes and what\'s next in today\'s plan</string>
+</resources>
