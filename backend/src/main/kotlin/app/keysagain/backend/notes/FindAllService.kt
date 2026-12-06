@@ -200,7 +200,8 @@ class FindAllService(
             MatchAction.Action.SEARCH_AGAIN -> {
                 val last = lastRequest()
                 start(last.copy(spotifyTrackIds = listOf(trackId), force = true))
-                return picked.get(trackId)?.match ?: m
+                // Report the queued state: on a fast run the search may already have finished by now.
+                return m.copy(status = MatchStatus.SEARCHING)
             }
         }
         return picked.updateMatch(trackId, Origins.BACKEND) { updated } ?: updated
