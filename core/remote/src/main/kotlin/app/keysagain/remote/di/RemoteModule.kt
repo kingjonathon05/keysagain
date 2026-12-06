@@ -3,6 +3,14 @@ package app.keysagain.remote.di
 import android.content.Context
 import app.keysagain.model.CoachLlm
 import app.keysagain.model.CoachStore
+import app.keysagain.model.FindNotesRepository
+import app.keysagain.data.findnotes.NotesFileStore
+import app.keysagain.data.findnotes.SongFileConverter
+import app.keysagain.remote.notes.FindAllListener
+import app.keysagain.remote.notes.FindAllNotifier
+import app.keysagain.remote.notes.FindNotesSync
+import app.keysagain.remote.notes.NotesClient
+import app.keysagain.remote.notes.OkHttpNotesClient
 import app.keysagain.model.PieceLibrary
 import app.keysagain.model.ProfileRepository
 import app.keysagain.model.ReviewRepository
@@ -74,8 +82,22 @@ object RemoteModule {
     fun syncEngine(
         api: BackendApi, settings: RemoteSettingsStore, ledger: LedgerStore,
         sessions: SessionRepository, profiles: ProfileRepository, reviews: ReviewRepository,
-        songs: SongRepository, coach: CoachStore, pieces: PieceLibrary, @Remote json: Json,
-    ): SyncEngine = SyncEngine(api, settings, ledger, sessions, profiles, reviews, songs, coach, pieces, json)
+        songs: SongRepository, coach: CoachStore, pieces: PieceLibrary, @Remote json: Json, findNotes: FindNotesSync,
+    ): SyncEngine = SyncEngine(api, settings, ledger, sessions, profiles, reviews, songs, coach, pieces, json, findNotes = findNotes)
+
+    /** Find Notes: search/download/Spotify picks client (streams NDJSON, so no call timeout beyond the read timeout). */
+    @Provides @Singleton
+    fun notesClient(@Remote http: OkHttpClient, @Remote json: Json, settings: RemoteSettingsStore): NotesClient =
+        OkHttpNotesClient(http.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build(), json, settings)
+
+    @Provides @Singleton
+    fun findAllListener(@ApplicationContext context: Context): FindAllListener = FindAllNotifier(context)
+
+    @Provides @Singleton
+    fun findNotesSync(
+        repo: FindNotesRepository, store: NotesFileStore, client: NotesClient, @Remote json: Json,
+        converter: SongFileConverter, listener: FindAllListener,
+    ): FindNotesSync = FindNotesSync(repo, store, client, json, converter, listener)
 
     @Provides @Singleton
     fun syncTrigger(

@@ -20,6 +20,10 @@ dependencies {
     implementation(project(":core:notation"))
     // ws4's arrangement simplifier lives here; until it lands we use our own DefaultSimplifier (see simplify/Simplifier.kt).
     implementation(project(":core:content"))
+    // Find Notes: MIDI analysis (track picking, extract), library storage and the backend client.
+    implementation(project(":core:songmatch"))
+    implementation(project(":core:data"))
+    implementation(project(":core:remote"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(platform(libs.compose.bom))
@@ -48,4 +52,5 @@ dependencies {
     implementation("com.google.ai.edge.litert:litert:2.4.1")
 
     testImplementation(project(":core:testing"))
+    testImplementation(libs.kotlinx.coroutines.test)
 }

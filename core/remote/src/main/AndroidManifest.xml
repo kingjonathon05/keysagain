@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Find Notes: "Found notes for N songs" when a background find-all finishes. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Lets the app find a browser that supports Custom Tabs for the Spotify sign-in (Android 11+ package visibility). -->
     <queries>

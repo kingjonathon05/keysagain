@@ -102,6 +102,7 @@ class SongsViewModel @Inject constructor(
     private val songs: SongRepository,
     private val library: PieceLibrary,
     private val service: ImportService,
+    private val findNotes: app.keysagain.importer.findnotes.FindNotesService,
 ) : ViewModel() {
     val draft = DraftController(viewModelScope, service)
     private val selectedId = MutableStateFlow<String?>(null)
@@ -128,6 +129,12 @@ class SongsViewModel @Inject constructor(
         val song = current() ?: return
         draft.save(tags = listOf("song", "spotify:${song.spotifyTrackId}")) { piece ->
             songs.link(song.spotifyTrackId, piece.id)
+            // Also a Find Notes library entry (a version of this song), so it shows in Library and syncs.
+            runCatching {
+                library.score(piece.id)?.let { score ->
+                    findNotes.saveImportedPiece(piece, score, app.keysagain.importer.findnotes.SongRef(song.title, song.artist, song.spotifyTrackId))
+                }
+            }
             if (song.wishlistStatus == WishlistStatus.WANT) songs.setStatus(song.spotifyTrackId, WishlistStatus.HAVE_NOTES)
         }
     }

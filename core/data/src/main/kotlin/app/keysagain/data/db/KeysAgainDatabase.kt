@@ -1,8 +1,14 @@
 package app.keysagain.data.db
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import app.keysagain.data.findnotes.FindNotesDao
+import app.keysagain.data.findnotes.LibrarySongEntity
+import app.keysagain.data.findnotes.PickedSongEntity
+import app.keysagain.data.findnotes.SearchHistoryEntity
+import app.keysagain.data.findnotes.SongFileEntity
 
 /**
  * The app's single Room database.
@@ -27,9 +33,17 @@ import androidx.room.migration.Migration
         UserPieceScoreEntity::class,
         AchievementEntity::class,
         ProgressCountersEntity::class,
+        // Version 2: Find Notes library, files, Spotify picks and search history.
+        LibrarySongEntity::class,
+        SongFileEntity::class,
+        PickedSongEntity::class,
+        SearchHistoryEntity::class,
     ],
     version = KeysAgainDatabase.VERSION,
     exportSchema = true,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), // adds the four Find Notes tables; nothing existing changes
+    ],
 )
 abstract class KeysAgainDatabase : RoomDatabase() {
     abstract fun sessions(): SessionDao
@@ -40,12 +54,13 @@ abstract class KeysAgainDatabase : RoomDatabase() {
     abstract fun songs(): SongDao
     abstract fun userPieces(): UserPieceDao
     abstract fun progress(): ProgressDao
+    abstract fun findNotes(): FindNotesDao
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val NAME = "keysagain.db"
 
-        /** Manual migrations, oldest first. Empty at version 1. */
+        /** Manual migrations, oldest first. None so far: 1 -> 2 is an AutoMigration. */
         val MIGRATIONS: Array<Migration> = emptyArray()
     }
 }
