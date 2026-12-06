@@ -1,0 +1,24 @@
+{
+    "fixture": "chord-progression-rolled-chords",
+    "summary": {
+        "notesExpected": 33,
+        "notesCorrect": 33,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": 28.446,
+        "timingStdDevMs": 21.331,
+        "accuracy": 1.0,
+        "timingScore": 0.998,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "CORRECT": 1,
+        "LATE": 1,
+        "PERFECT": 32
+    },
+    "results": 33
+}

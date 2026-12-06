@@ -1,0 +1,22 @@
+{
+    "fixture": "ode-to-joy-perfect",
+    "summary": {
+        "notesExpected": 30,
+        "notesCorrect": 30,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": 0.0,
+        "timingStdDevMs": 0.0,
+        "accuracy": 1.0,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "PERFECT": 30
+    },
+    "results": 30
+}

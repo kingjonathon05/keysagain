@@ -1,0 +1,22 @@
+{
+    "fixture": "c-major-scale-perfect",
+    "summary": {
+        "notesExpected": 8,
+        "notesCorrect": 8,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": 0.0,
+        "timingStdDevMs": 0.0,
+        "accuracy": 1.0,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "PERFECT": 8
+    },
+    "results": 8
+}

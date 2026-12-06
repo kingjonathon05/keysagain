@@ -1,0 +1,22 @@
+{
+    "fixture": "chord-progression-slow-tempo",
+    "summary": {
+        "notesExpected": 33,
+        "notesCorrect": 33,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": -0.01,
+        "timingStdDevMs": 0.185,
+        "accuracy": 1.0,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [],
+        "tempoPercent": 70,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "PERFECT": 33
+    },
+    "results": 33
+}

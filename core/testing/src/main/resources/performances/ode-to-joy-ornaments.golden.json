@@ -1,0 +1,25 @@
+{
+    "fixture": "ode-to-joy-ornaments",
+    "summary": {
+        "notesExpected": 30,
+        "notesCorrect": 30,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 5,
+        "meanTimingErrorMs": -0.521,
+        "timingStdDevMs": 4.236,
+        "accuracy": 0.96,
+        "timingScore": 1.0,
+        "dynamicsScore": 1.0,
+        "weakMeasures": [
+            2
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "EXTRA": 5,
+        "PERFECT": 30
+    },
+    "results": 35
+}

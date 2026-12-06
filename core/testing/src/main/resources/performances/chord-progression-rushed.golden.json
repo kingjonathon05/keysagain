@@ -1,0 +1,29 @@
+{
+    "fixture": "chord-progression-rushed",
+    "summary": {
+        "notesExpected": 33,
+        "notesCorrect": 33,
+        "wrongNotes": 0,
+        "missedNotes": 0,
+        "extraNotes": 0,
+        "meanTimingErrorMs": -133.822,
+        "timingStdDevMs": 60.861,
+        "accuracy": 1.0,
+        "timingScore": 0.573,
+        "dynamicsScore": 0.938,
+        "weakMeasures": [
+            1,
+            2,
+            3,
+            0
+        ],
+        "tempoPercent": 100,
+        "hands": "BOTH"
+    },
+    "verdictCounts": {
+        "CORRECT": 29,
+        "EARLY": 29,
+        "PERFECT": 4
+    },
+    "results": 33
+}
