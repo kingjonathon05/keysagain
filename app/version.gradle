@@ -1,0 +1,47 @@
+// Release versioning hook (workstream 10), applied from the last line of app/build.gradle.kts.
+//
+// The git tag is the single source of truth for versions. CI passes it in:
+//   ./gradlew :app:assembleRelease -PkeysagainVersion=1.4.0-beta.2      (or env KEYSAGAIN_VERSION)
+// and this sets versionName = "1.4.0-beta.2" and a versionCode derived from it:
+//   versionCode = major*1_000_000 + minor*10_000 + patch*100 + suffix
+//   suffix      = alpha.N -> 1+N, beta.N -> 33+N, rc.N -> 65+N, final release -> 99     (N in 0..31)
+// Without the property the values in app/build.gradle.kts are used (local debug builds).
+// Must match core/update/src/main/kotlin/app/keysagain/update/AppVersion.kt (its tests pin the same values).
+//
+// Groovy rather than .gradle.kts on purpose: an extra Kotlin script in the module crashes Android Lint's
+// build-script analysis (lintVitalAnalyzeRelease: "findFirCompiledSymbol only works on compiled declarations").
+
+def raw = (findProperty('keysagainVersion') ?: System.getenv('KEYSAGAIN_VERSION'))?.toString()?.trim()
+def keysagainName = raw ? raw.replaceFirst(/^v/, '') : null
+Integer keysagainCode = null
+
+if (keysagainName) {
+    def m = keysagainName =~ /^(\d{1,4})\.(\d{1,2})\.(\d{1,2})(?:-(alpha|beta|rc)\.(\d{1,2}))?$/
+    if (!m.matches()) {
+        throw new GradleException("keysagainVersion '$keysagainName' must look like 1.4.0 or 1.4.0-beta.2 (alpha|beta|rc)")
+    }
+    int major = m.group(1) as int
+    int minor = m.group(2) as int
+    int patch = m.group(3) as int
+    if (major > 2099) throw new GradleException('major version must be <= 2099')
+    int suffix = 99
+    if (m.group(4) != null) {
+        int n = m.group(5) as int
+        if (n > 31) throw new GradleException('pre-release number must be <= 31')
+        suffix = n + [alpha: 1, beta: 33, rc: 65][m.group(4)]
+    }
+    keysagainCode = major * 1_000_000 + minor * 10_000 + patch * 100 + suffix
+
+    android.defaultConfig.versionName = keysagainName
+    android.defaultConfig.versionCode = keysagainCode
+    logger.lifecycle("Keys Again version $keysagainName (versionCode $keysagainCode)")
+}
+
+// Prints the versionCode for -PkeysagainVersion; the release workflow uses it to name the APK.
+def printedCode = keysagainCode
+tasks.register('printKeysagainVersionCode') {
+    doLast {
+        if (printedCode == null) throw new GradleException('Pass -PkeysagainVersion=<x.y.z[-beta.N]>')
+        println printedCode
+    }
+}
