@@ -76,8 +76,14 @@ fun Route.adminRoutes(b: Backend) {
 
 /** Basic auth is sent automatically by browsers, so refuse cross-site form posts. */
 private fun ApplicationCall.sameOrigin(publicBaseUrl: String): Boolean {
-    if (request.headers["Sec-Fetch-Site"]?.let { it != "same-origin" && it != "none" } == true) return false
-    val origin = request.headers["Origin"] ?: return true
+    when (request.headers["Sec-Fetch-Site"]) {
+        // Set by the browser and can't be forged by a page, so it settles it when present.
+        "same-origin" -> return true
+        null, "none" -> {}
+        else -> return false
+    }
+    // The pages send Referrer-Policy: no-referrer, so browsers post Origin: null for our own forms.
+    val origin = request.headers["Origin"]?.takeIf { it != "null" } ?: return true
     val originHost = runCatching { URI(origin).host }.getOrNull() ?: return false
     // Behind the Cloudflare Tunnel the Host header can be the local service, so also accept PUBLIC_BASE_URL's host.
     val publicHost = runCatching { URI(publicBaseUrl).host }.getOrNull()
