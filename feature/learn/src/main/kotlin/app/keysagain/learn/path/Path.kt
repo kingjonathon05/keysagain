@@ -173,7 +173,7 @@ class PathViewModel @Inject constructor(private val s: LearnServices) : ViewMode
 fun PathRoute(nav: AppNavigator, vm: PathViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val target by vm.navigate.collectAsStateWithLifecycle()
-    LaunchedEffect(target) { target?.let { vm.onNavigated(); nav.go(it) } }
+    LaunchedEffect(target) { target?.let { vm.onNavigated(); nav.goNow(it) } }
     OnKeyNav { k -> when (k) { KeyNav.Next -> vm.moveFocus(1); KeyNav.Previous -> vm.moveFocus(-1); KeyNav.Confirm -> vm.startFocused(); else -> Unit } }
     LearnScreen("Relearn Path", onBack = nav::back, subtitle = "Stage: ${state.profile.stage.label}") { pad ->
         Adaptive(Modifier.padding(pad)) { layout ->

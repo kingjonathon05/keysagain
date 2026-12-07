@@ -138,7 +138,7 @@ fun CoachScreen(vm: CoachViewModel, nav: AppNavigator) {
     LaunchedEffect(vm) {
         vm.events.collect { e ->
             when (e) {
-                is CoachEvent.Navigate -> nav.go(e.route)
+                is CoachEvent.Navigate -> nav.goNow(e.route)
                 is CoachEvent.Speak -> speaker.speak(e.text)
                 is CoachEvent.Message -> snackbar.showSnackbar(e.text)
             }

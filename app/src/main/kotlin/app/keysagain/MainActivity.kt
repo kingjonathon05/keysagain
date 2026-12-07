@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
                 val route = pendingRoute.value
                 LaunchedEffect(route) {
                     if (route != null) {
-                        nav.go(route)
+                        nav.goNow(route)
                         pendingRoute.value = null
                     }
                 }

@@ -100,7 +100,7 @@ private val modules = listOf(
 fun HomeRoute(nav: AppNavigator, vm: HomeViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val target by vm.navigate.collectAsStateWithLifecycle()
-    LaunchedEffect(target) { target?.let { vm.onNavigated(); nav.go(it) } }
+    LaunchedEffect(target) { target?.let { vm.onNavigated(); nav.goNow(it) } }
     LaunchedEffect(Unit) { vm.checkOnboarding() }
     HomeScreen(state, onStart = vm::start, onToggle = vm::toggleDone, onContinue = vm::continuePiece, onRegenerate = { vm.loadPlan(true) }, go = nav::go)
 }

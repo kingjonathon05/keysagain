@@ -1,5 +1,6 @@
 package app.keysagain.ui
 
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 
@@ -52,8 +53,26 @@ object Routes {
 
 /** Thin wrapper so feature modules don't depend on the app's NavController setup details. */
 class AppNavigator(val controller: NavController) {
-    fun go(route: String) = controller.navigate(route) { launchSingleTop = true }
-    fun back() { if (!controller.popBackStack()) controller.navigate(Routes.HOME) }
+    /**
+     * Only the settled, on-screen destination may navigate. A second tap (or key press) while a screen is still
+     * animating in or out would otherwise pop or push twice: the "jumps back two pages" bug.
+     */
+    private val settled: Boolean
+        get() = controller.currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false
+
+    fun go(route: String) {
+        if (!settled) return
+        controller.navigate(route) { launchSingleTop = true }
+    }
+
+    /** Navigation the app asks for itself (deep links, view-model events): never dropped. */
+    fun goNow(route: String) = controller.navigate(route) { launchSingleTop = true }
+
+    fun back() {
+        if (!settled) return
+        if (!controller.popBackStack()) controller.navigate(Routes.HOME)
+    }
+
     fun home() = controller.navigate(Routes.HOME) { popUpTo(Routes.HOME) { inclusive = true } }
 }
 
