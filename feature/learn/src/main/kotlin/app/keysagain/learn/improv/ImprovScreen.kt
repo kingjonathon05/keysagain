@@ -99,19 +99,24 @@ fun ImprovRoute(nav: AppNavigator, vm: ImprovViewModel = hiltViewModel()) {
 @Composable
 private fun BackingControls(state: ImprovState, vm: ImprovViewModel) {
     Column(Modifier.fillMaxWidth().padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            FilledIconButton(onClick = vm::togglePlay) { Icon(if (state.playing) Icons.Filled.Stop else Icons.Filled.PlayArrow, if (state.playing) "Stop backing" else "Play backing") }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), modifier = Modifier.weight(1f)) {
-                BackingStyle.entries.forEach { st -> FilterChip(selected = state.style == st, onClick = { vm.configure(style = st) }, label = { Text(st.label) }) }
-                FilterChip(selected = state.drums, onClick = { vm.configure(drums = !state.drums) }, label = { Text("Drums") })
-            }
+        Text("Style", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            BackingStyle.entries.forEach { st -> FilterChip(selected = state.style == st, onClick = { vm.configure(style = st) }, label = { Text(st.label) }) }
         }
+        Text("Key", style = MaterialTheme.typography.labelMedium)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             items(Key.ALL.filter { it.mode == Mode.MAJOR }) { k -> FilterChip(selected = k == state.key, onClick = { vm.configure(key = k) }, label = { Text(k.shortName) }) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${state.bpm} bpm", modifier = Modifier.padding(end = Spacing.s))
             Slider(value = state.bpm.toFloat(), onValueChange = { vm.configure(bpm = it.toInt()) }, valueRange = 50f..200f, modifier = Modifier.weight(1f))
+        }
+        // Play/stop and drums together: the main action no longer sits beside a wrapping row of chips.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            FilledIconButton(onClick = vm::togglePlay) { Icon(if (state.playing) Icons.Filled.Stop else Icons.Filled.PlayArrow, if (state.playing) "Stop backing" else "Play backing") }
+            Text(if (state.playing) "Playing" else "Play the backing track", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text("Drums", style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.Switch(checked = state.drums, onCheckedChange = { vm.configure(drums = it) })
         }
     }
 }

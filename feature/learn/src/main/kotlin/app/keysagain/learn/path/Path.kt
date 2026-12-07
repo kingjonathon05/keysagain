@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -180,7 +181,8 @@ fun PathRoute(nav: AppNavigator, vm: PathViewModel = hiltViewModel()) {
             val list = rememberLazyListState()
             LaunchedEffect(state.focusId, state.loading) {
                 val idx = flatIndex(state, state.focusId)
-                if (idx >= 0) list.animateScrollToItem(idx)
+                // One row up, so the unit heading above the next lesson stays in view.
+                if (idx >= 0) list.animateScrollToItem((idx - 1).coerceAtLeast(0))
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(state = list, modifier = Modifier.widthIn(max = if (layout.twoPane) 760.dp else 600.dp).fillMaxHeight(), contentPadding = androidx.compose.foundation.layout.PaddingValues(Spacing.m)) {
@@ -226,9 +228,9 @@ private fun StageHeader(stage: StageNode) {
 
 private fun stageBlurb(stage: Stage) = when (stage) {
     Stage.REAWAKEN -> "Weeks 1–2 · posture, middle C, reading refresh, C/G/F scales"
-    Stage.REBUILD -> "Weeks 3–8 · about AMEB Grade 2–3 · all majors, harmonic minors, chords"
+    Stage.REBUILD -> "Weeks 3–8 · about Grade 2–3 · all major scales, harmonic minors, chords"
     Stage.RECLAIM -> "Weeks 9–16 · about Grade 4–5 · arpeggios, phrasing, longer pieces"
-    Stage.BEYOND -> "Grade 6+ · style tracks: classical, pop, jazz, improvisation"
+    Stage.BEYOND -> "Grade 6 and up · classical, pop, jazz and improvisation"
 }
 
 @Composable
@@ -258,7 +260,7 @@ private fun LessonRow(node: LessonNode, focused: Boolean, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(node.lesson.title, style = MaterialTheme.typography.titleSmall, fontWeight = if (node.status == LessonStatus.NEXT) FontWeight.Bold else null,
                 color = if (locked) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface)
-            Text("${node.lesson.type.label} · ${node.lesson.description}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            Text("${node.lesson.type.label} · ${node.lesson.description}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         node.best?.let { Text("${it.roundToInt()}%", style = MaterialTheme.typography.labelLarge, color = color) }
     }

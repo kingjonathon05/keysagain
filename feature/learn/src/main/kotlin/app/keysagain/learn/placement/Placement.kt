@@ -34,6 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.keysagain.learn.common.Adaptive
 import app.keysagain.learn.common.LearnScreen
+import app.keysagain.ui.Notice
+import app.keysagain.ui.NoticeTone
 import app.keysagain.learn.common.LearnServices
 import app.keysagain.learn.common.SkillRadar
 import app.keysagain.learn.common.label
@@ -92,6 +94,8 @@ data class PlacementState(
 class PlacementViewModel @Inject constructor(private val s: LearnServices) : ViewModel() {
     private val _state = MutableStateFlow(PlacementState())
     val state: StateFlow<PlacementState> = _state.asStateFlow()
+    /** The keyboard connection, so the intro can point to setup when nothing is connected. */
+    val connection: StateFlow<app.keysagain.model.ConnectionState> = s.input.connection
     private val runner = MutableStateFlow<QuizRunner?>(null)
     @OptIn(ExperimentalCoroutinesApi::class)
     val quiz: StateFlow<QuizState?> = runner.flatMapLatest { it?.state ?: flowOf(null) }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -187,6 +191,7 @@ class PlacementViewModel @Inject constructor(private val s: LearnServices) : Vie
 fun PlacementRoute(nav: AppNavigator, vm: PlacementViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val quiz by vm.quiz.collectAsStateWithLifecycle()
+    val connection by vm.connection.collectAsStateWithLifecycle()
     OnKeyNav { k ->
         when (state.phase) {
             PlacementPhase.INTRO -> if (k == KeyNav.Confirm) vm.begin()
@@ -197,7 +202,7 @@ fun PlacementRoute(nav: AppNavigator, vm: PlacementViewModel = hiltViewModel()) 
             PlacementPhase.ANALYSING -> Unit
         }
     }
-    LearnScreen("Placement", onBack = nav::back, keyBackEnabled = state.phase != PlacementPhase.QUIZ && state.phase != PlacementPhase.PROBE,
+    LearnScreen("Placement test", onBack = nav::back, keyBackEnabled = state.phase != PlacementPhase.QUIZ && state.phase != PlacementPhase.PROBE,
         subtitle = state.section?.title?.takeIf { state.phase == PlacementPhase.QUIZ || state.phase == PlacementPhase.SECTION_INTRO }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
@@ -207,7 +212,18 @@ fun PlacementRoute(nav: AppNavigator, vm: PlacementViewModel = hiltViewModel()) 
                         Text("Let's find what's still there", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
                         Text("About 15 minutes: reading in both clefs, scales, chords, rhythm and ear. Each part gets harder until you miss — that's the point, so don't worry about mistakes. Then play anything you remember.",
                             style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                        Button(onClick = vm::begin) { Text("Begin") }
+                        if (connection !is app.keysagain.model.ConnectionState.Connected) {
+                            Notice(
+                                title = "Connect your keyboard first",
+                                body = "You answer on the keys, so plug in your keyboard (or choose the microphone) before you begin.",
+                                tone = NoticeTone.Warning,
+                                actions = { TextButton(onClick = { nav.go(Routes.CONNECT) }) { Text("Connect keyboard") } },
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                            Button(onClick = vm::begin) { Text("Begin") }
+                            TextButton(onClick = nav::back) { Text("Not now") }
+                        }
                     }
                     PlacementPhase.SECTION_INTRO -> state.section?.let { sec ->
                         Centered {
@@ -257,10 +273,10 @@ private fun ResultsPane(state: PlacementState, onPath: () -> Unit, onHome: () ->
         val radar: @Composable (Modifier) -> Unit = { m -> SkillRadar(state.skills, m, previous = state.previousSkills) }
         val details: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                Text("You're at ${state.stage?.label ?: "—"}", style = MaterialTheme.typography.headlineMedium)
+                Text("Your starting stage: ${state.stage?.label ?: "—"}", style = MaterialTheme.typography.headlineMedium)
                 Text(stageAdvice(state.stage), style = MaterialTheme.typography.bodyLarge)
                 SkillAxis.entries.forEach { ax ->
-                    Row { Text(ax.label, Modifier.weight(1f)); Text("${(state.skills[ax] ?: 0.0).roundToInt()}") }
+                    Row { Text(ax.label, Modifier.weight(1f)); Text("${(state.skills[ax] ?: 0.0).roundToInt()} / 100", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 state.probe?.let { Text(it.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (!state.saved) Text("Saving…", style = MaterialTheme.typography.bodySmall)
