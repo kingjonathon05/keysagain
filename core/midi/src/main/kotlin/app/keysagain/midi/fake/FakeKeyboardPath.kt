@@ -30,7 +30,7 @@ class FakeKeyboardPath(
 ) : InputPath {
     override val candidateId = ID
     override val type = ConnectionType.FAKE
-    override val name = "Fake keyboard (demo)"
+    override val name = "Demo keyboard"
     override val canSendMidi = true
     override var onLost: (() -> Unit)? = null
 

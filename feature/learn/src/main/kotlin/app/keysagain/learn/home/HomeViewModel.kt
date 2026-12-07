@@ -95,19 +95,23 @@ class HomeViewModel @Inject constructor(private val s: LearnServices) : ViewMode
             planError.value = null
             runCatching { s.coach.planFor(today, regenerate) }
                 .onSuccess { planFlow.value = it }
-                .onFailure { planError.value = "Couldn't build today's plan: ${it.message ?: "unknown error"}" }
+                .onFailure { planError.value = "Couldn't build today's plan. Tap refresh to try again." }
         }
     }
 
-    /** First run: keyboard setup (CONNECT), then the placement test. Called when Home is shown. */
+    /**
+     * First run: keyboard setup (CONNECT), then the placement test. Called when Home is shown. Offered once per
+     * install: someone who backs out isn't sent there again on every launch (Home keeps a "Find your level" card).
+     */
     fun checkOnboarding() {
         viewModelScope.launch {
             val profile = s.profiles.profile.first()
             if (profile.placementDone) return@launch
+            if (onboardingStep == 0 && s.onboarding.offered) return@launch
             val keyboards: List<KeyboardProfile> = s.profiles.keyboardProfiles.first()
             when {
                 onboardingStep == 0 && keyboards.isEmpty() -> { onboardingStep = 1; _navigate.value = Routes.CONNECT }
-                onboardingStep <= 1 -> { onboardingStep = 2; _navigate.value = Routes.PLACEMENT }
+                onboardingStep <= 1 -> { onboardingStep = 2; s.onboarding.offered = true; _navigate.value = Routes.PLACEMENT }
             }
         }
     }

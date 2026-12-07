@@ -310,7 +310,7 @@ class ConnectionManager @Inject constructor(
             } else {
                 listedBle += id
             }
-            list += InputCandidate(id, type, AndroidMidiPath.displayName(info), detail = if (type == ConnectionType.USB_MIDI) "USB-MIDI (Android MIDI)" else "Bluetooth MIDI (paired)")
+            list += InputCandidate(id, type, AndroidMidiPath.displayName(info), detail = if (type == ConnectionType.USB_MIDI) "USB cable" else "Bluetooth (paired)")
         }
 
         usbManager?.deviceList?.values?.forEach { dev ->
@@ -327,7 +327,7 @@ class ConnectionManager @Inject constructor(
             usbDevices[id] = dev
             list += InputCandidate(
                 id, ConnectionType.USB_HOST_DRIVER, UsbMidiInterfaces.displayName(dev),
-                detail = if (ready) "Built-in USB driver" else "Waiting for Android MIDI…",
+                detail = if (ready) "USB cable (backup driver)" else "Getting ready…",
                 available = ready,
                 needsPermission = usbManager.hasPermission(dev).not(),
             )
@@ -337,7 +337,7 @@ class ConnectionManager @Inject constructor(
         for (f in ble.found.value.values) {
             val id = "ble:${f.address}"
             if (id in listedBle) continue
-            list += InputCandidate(id, ConnectionType.BLUETOOTH_MIDI, f.name, detail = "Bluetooth LE MIDI", available = bleOk, needsPermission = !ble.hasConnectPermission())
+            list += InputCandidate(id, ConnectionType.BLUETOOTH_MIDI, f.name, detail = "Bluetooth", available = bleOk, needsPermission = !ble.hasConnectPermission())
         }
         val lastBle = prefs.getString(KEY_LAST_BLE, null)
         if (lastBle != null && list.none { it.id == "ble:$lastBle" }) {
@@ -348,7 +348,7 @@ class ConnectionManager @Inject constructor(
             val granted = micGranted()
             list += InputCandidate(MicInputPath.ID, ConnectionType.MICROPHONE, "Microphone", detail = "Listens to any piano", available = granted, needsPermission = !granted)
         }
-        list += InputCandidate(FakeKeyboardPath.ID, ConnectionType.FAKE, "Fake keyboard (demo)", detail = "Replays a performance; no hardware needed")
+        list += InputCandidate(FakeKeyboardPath.ID, ConnectionType.FAKE, "Demo keyboard", detail = "Plays a recorded performance, so you can try the app without a keyboard")
         return list.sortedBy { ConnectionPolicy.priority(it.type) }
     }
 

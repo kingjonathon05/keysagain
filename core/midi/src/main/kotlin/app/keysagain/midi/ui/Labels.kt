@@ -4,7 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Piano
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.keysagain.model.ConnectionType
@@ -12,18 +11,26 @@ import app.keysagain.model.NoteEvent
 import app.keysagain.model.Pitch
 
 internal fun ConnectionType.label(): String = when (this) {
-    ConnectionType.USB_MIDI -> "USB-MIDI"
-    ConnectionType.USB_HOST_DRIVER -> "Built-in USB driver"
-    ConnectionType.BLUETOOTH_MIDI -> "Bluetooth MIDI"
+    ConnectionType.USB_MIDI -> "USB"
+    ConnectionType.USB_HOST_DRIVER -> "USB"
+    ConnectionType.BLUETOOTH_MIDI -> "Bluetooth"
     ConnectionType.MICROPHONE -> "Microphone"
     ConnectionType.FAKE -> "Demo"
+}
+
+/** Plain sentence for the status line: "Connected by USB", "Listening through the microphone". */
+internal fun ConnectionType.howConnected(): String = when (this) {
+    ConnectionType.USB_MIDI, ConnectionType.USB_HOST_DRIVER -> "Connected by USB"
+    ConnectionType.BLUETOOTH_MIDI -> "Connected over Bluetooth"
+    ConnectionType.MICROPHONE -> "Listening through the microphone"
+    ConnectionType.FAKE -> "Demo mode"
 }
 
 internal fun ConnectionType.icon(): ImageVector = when (this) {
     ConnectionType.USB_MIDI, ConnectionType.USB_HOST_DRIVER -> Icons.Filled.Usb
     ConnectionType.BLUETOOTH_MIDI -> Icons.Filled.Bluetooth
     ConnectionType.MICROPHONE -> Icons.Filled.Mic
-    ConnectionType.FAKE -> Icons.Filled.SmartToy
+    ConnectionType.FAKE -> Icons.Filled.Piano
 }
 
 internal val PianoIcon get() = Icons.Filled.Piano

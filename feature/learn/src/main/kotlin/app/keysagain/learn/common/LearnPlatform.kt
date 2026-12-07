@@ -24,6 +24,21 @@ class SystemLearnClock @Inject constructor() : LearnClock {
     override fun epochDay() = LocalDate.now().toEpochDay()
 }
 
+/** Remembers that first-run onboarding (keyboard setup, then placement) has been offered, so it isn't forced again. */
+interface OnboardingFlags {
+    var offered: Boolean
+
+    class InMemory(override var offered: Boolean = false) : OnboardingFlags
+}
+
+@Singleton
+class PrefsOnboardingFlags @Inject constructor(@ApplicationContext context: Context) : OnboardingFlags {
+    private val prefs = context.getSharedPreferences("learn_onboarding", Context.MODE_PRIVATE)
+    override var offered: Boolean
+        get() = prefs.getBoolean("offered", false)
+        set(value) { prefs.edit().putBoolean("offered", value).apply() }
+}
+
 /** Persists recorded takes as Standard MIDI Files; the path goes into [app.keysagain.model.Recording]. */
 interface RecordingWriter {
     suspend fun write(sessionId: String, smf: SmfFile): String

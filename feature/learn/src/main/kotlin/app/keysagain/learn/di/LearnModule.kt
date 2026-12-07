@@ -2,7 +2,9 @@ package app.keysagain.learn.di
 
 import app.keysagain.learn.common.FileRecordingWriter
 import app.keysagain.learn.common.LearnClock
+import app.keysagain.learn.common.OnboardingFlags
 import app.keysagain.learn.common.PracticeHooks
+import app.keysagain.learn.common.PrefsOnboardingFlags
 import app.keysagain.learn.common.RecordingWriter
 import app.keysagain.learn.common.SystemLearnClock
 import app.keysagain.model.Curriculum
@@ -35,5 +37,6 @@ abstract class LearnModule {
     @BindsOptionalOf abstract fun optionalPracticeHooks(): PracticeHooks
 
     @Binds abstract fun clock(impl: SystemLearnClock): LearnClock
+    @Binds abstract fun onboardingFlags(impl: PrefsOnboardingFlags): OnboardingFlags
     @Binds abstract fun recordingWriter(impl: FileRecordingWriter): RecordingWriter
 }

@@ -5,7 +5,11 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -66,6 +70,7 @@ import app.keysagain.ui.KeyNav
 import app.keysagain.ui.NumericStyle
 import app.keysagain.ui.OnKeyNav
 import app.keysagain.ui.Routes
+import app.keysagain.ui.SectionCard
 import app.keysagain.ui.Spacing
 import java.util.Locale
 
@@ -146,7 +151,7 @@ fun ConnectScreen(nav: AppNavigator, vm: ConnectViewModel = hiltViewModel()) {
             } else {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.m),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.m),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.section),
                 ) {
                     status()
                     inputs()
@@ -156,16 +161,7 @@ fun ConnectScreen(nav: AppNavigator, vm: ConnectViewModel = hiltViewModel()) {
     }
 }
 
-@Composable
-private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
-        }
-    }
-}
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusCard(
     connection: ConnectionState,
@@ -176,8 +172,8 @@ private fun StatusCard(
     onCalibrate: () -> Unit,
     onReconnect: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    var showAudio by rememberSaveable { mutableStateOf(false) }
+    SectionCard(title = null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val type = when (connection) {
                     is ConnectionState.Connected -> connection.type
@@ -195,14 +191,13 @@ private fun StatusCard(
                             is ConnectionState.Failed -> "Couldn't connect"
                             ConnectionState.Disconnected -> "No keyboard connected"
                         },
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                     Text(
                         when (connection) {
                             is ConnectionState.Connected -> buildString {
-                                append(connection.type.label())
-                                append(if (active?.pinned == true) " · chosen by you" else " · auto-detected")
-                                append(if (connection.canSendMidi) " · plays back through the keyboard" else " · sound from the phone")
+                                append(connection.type.howConnected())
+                                append(if (connection.canSendMidi) " · sound plays through the keyboard" else " · sound plays on the phone")
                             }
                             is ConnectionState.Connecting -> connection.type.label()
                             is ConnectionState.Failed -> connection.message
@@ -217,27 +212,28 @@ private fun StatusCard(
             if (error != null && connection !is ConnectionState.Failed) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             if (connection is ConnectionState.Connected) {
                 Text(
-                    if (profile != null) "Profile: ${profile.name} · ${profile.keyCount} keys · latency offset ${fmt(profile.latencyOffsetMs)} ms" +
+                    if (profile != null) "Set up as ${profile.name} · ${profile.keyCount} keys" +
                         (if (profile.velocityCurve.size == 128) " · touch calibrated" else "")
-                    else "Not calibrated yet: set up this keyboard for accurate timing and touch.",
+                    else "Not set up yet. A two-minute setup makes timing and touch accurate.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (audio.running) {
+            if (!audio.nativeAvailable) {
+                Text("Phone sound isn't available on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            } else if (audio.running && showAudio) {
                 Text(
-                    "Phone audio: ${fmt(audio.latencyMs)} ms output latency · ${audio.sampleRate} Hz · buffer ${audio.bufferFrames} (burst ${audio.framesPerBurst})" +
-                        (if (audio.exclusive) " · exclusive" else " · shared") + (if (audio.soundFont) "" else " · fallback piano"),
+                    "Phone sound: ${fmt(audio.latencyMs)} ms delay · ${audio.sampleRate} Hz · buffer ${audio.bufferFrames} (burst ${audio.framesPerBurst})" +
+                        (if (audio.exclusive) " · exclusive" else " · shared") + (if (audio.soundFont) "" else " · basic piano sound"),
                     style = NumericStyle.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else if (!audio.nativeAvailable) {
-                Text("Phone audio is unavailable on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                Button(onClick = onCalibrate, enabled = connection is ConnectionState.Connected) { Text(if (profile == null) "Set up keyboard" else "Recalibrate") }
-                OutlinedButton(onClick = onReconnect) { Text("Reconnect") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                // Setup needs a connected keyboard, so it only appears once there is one.
+                if (connection is ConnectionState.Connected) Button(onClick = onCalibrate) { Text(if (profile == null) "Set up keyboard" else "Recalibrate") }
+                OutlinedButton(onClick = onReconnect) { Text("Try again") }
+                if (audio.running) TextButton(onClick = { showAudio = !showAudio }) { Text(if (showAudio) "Hide sound details" else "Sound details") }
             }
-        }
     }
 }
 
@@ -261,7 +257,7 @@ private fun LiveCard(
         )
         if (fake != null) Text("Tap the keys to play the demo keyboard.", style = MaterialTheme.typography.bodySmall)
         if (recent.isEmpty()) {
-            Text("Play a few notes: they appear here.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Play a few notes to check they come through.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             recent.take(4).forEachIndexed { i, line ->
                 Text(line, style = NumericStyle, color = if (i == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -275,7 +271,7 @@ private fun LiveCard(
 private fun DemoCard(fake: FakeKeyboardPath, onPlay: (String, Boolean) -> Unit, onStop: () -> Unit) {
     val playing by fake.playing.collectAsStateWithLifecycle()
     var loop by remember { mutableStateOf(false) }
-    SectionCard("Demo performances") {
+    SectionCard("Demo recordings") {
         fake.demos().forEach { title ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), fontWeight = if (title == playing) FontWeight.SemiBold else FontWeight.Normal)
@@ -302,9 +298,9 @@ private fun InputsCard(
     onGrant: (InputCandidate) -> Unit,
     onScan: () -> Unit,
 ) {
-    SectionCard("Inputs") {
+    SectionCard("Choose an input") {
         InputRow(
-            title = "Automatic", detail = "USB-MIDI, then the built-in USB driver, then Bluetooth, then the microphone",
+            title = "Automatic", detail = "Uses whatever is connected: USB first, then Bluetooth, then the microphone",
             selected = pinned == null, focused = autoFocused, onClick = { onSelect(null) },
         )
         candidates.forEach { c ->
@@ -312,8 +308,7 @@ private fun InputsCard(
             InputRow(
                 title = c.name,
                 detail = buildString {
-                    append(c.type.label())
-                    if (c.detail.isNotBlank()) append(" · ").append(c.detail)
+                    append(c.detail.ifBlank { c.type.label() })
                     if (isActive) append(" · in use")
                 },
                 selected = pinned == c.id,
@@ -342,19 +337,22 @@ private fun InputRow(
     enabled: Boolean = true,
     onAllow: (() -> Unit)? = null,
 ) {
-    val border = if (focused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
-    Card(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick),
-        border = border,
+    // A flat, full-width row (not a card inside a card); the keyboard-focus ring is drawn round it.
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (focused) Modifier.border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary), shape) else Modifier)
+            .clip(shape)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(horizontal = Spacing.s, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = selected, onClick = onClick, enabled = enabled)
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (onAllow != null) TextButton(onClick = onAllow) { Text("Allow") }
+        RadioButton(selected = selected, onClick = null, enabled = enabled, modifier = Modifier.padding(horizontal = Spacing.s))
+        Column(Modifier.weight(1f).padding(vertical = Spacing.xs)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (onAllow != null) TextButton(onClick = onAllow) { Text("Allow") }
     }
 }
 
@@ -369,8 +367,9 @@ private fun MicCard(auto: Boolean, mode: MicMode, onAuto: (Boolean) -> Unit, onM
             }
             Switch(checked = auto, onCheckedChange = onAuto)
         }
+        Text("What to listen for", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.xs))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            listOf(MicMode.AUTO to "Automatic", MicMode.SINGLE_NOTES to "Single notes (fastest)", MicMode.CHORDS to "Chords").forEach { (m, label) ->
+            listOf(MicMode.AUTO to "Automatic", MicMode.SINGLE_NOTES to "Single notes (quickest)", MicMode.CHORDS to "Chords").forEach { (m, label) ->
                 FilterChip(selected = mode == m, onClick = { onMode(m) }, label = { Text(label) })
             }
         }
@@ -385,33 +384,35 @@ private fun ProfilesCard(
     onDelete: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
-    SectionCard("Keyboard profiles") {
-        if (profiles.isEmpty()) Text("No profiles yet. Calibrate a keyboard to save its key range, latency and touch.", style = MaterialTheme.typography.bodyMedium)
+    SectionCard("Your keyboards") {
+        if (profiles.isEmpty()) Text("None yet. Setting up a keyboard saves its key range, timing and touch.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         profiles.forEach { p ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = active?.id == p.id, onClick = { onActivate(p.id) })
                 Column(Modifier.weight(1f).clickable { onActivate(p.id) }) {
                     Text(p.name)
-                    Text("${p.connectionType.label()} · ${p.keyCount} keys · ${fmt(p.latencyOffsetMs)} ms", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${p.connectionType.label()} · ${p.keyCount} keys", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = { onDelete(p.id) }) { Icon(Icons.Filled.Delete, contentDescription = "Delete ${p.name}") }
             }
         }
-        AssistChip(onClick = onAdd, label = { Text("Calibrate a keyboard") })
+        OutlinedButton(onClick = onAdd) { Text(if (profiles.isEmpty()) "Set up a keyboard" else "Set up another keyboard") }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BackgroundCard(batteryExempt: Boolean, onBattery: () -> Unit, onNotifications: () -> Unit) {
     SectionCard("Practise without interruptions") {
         Text(
-            if (batteryExempt) "Battery optimisation is off for Keys Again, so MIDI and audio keep running with the screen off."
-            else "Android's battery optimisation can pause your keyboard connection and the metronome when the screen turns off.",
+            if (batteryExempt) "All set: your keyboard and the metronome keep running when the screen turns off."
+            else "Android may pause your keyboard connection and the metronome when the screen turns off. Allow background use to stop that.",
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             if (!batteryExempt) Button(onClick = onBattery) { Text("Allow background use") }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OutlinedButton(onClick = onNotifications) { Text("Practice notification") }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) OutlinedButton(onClick = onNotifications) { Text("Allow notifications") }
         }
     }
 }

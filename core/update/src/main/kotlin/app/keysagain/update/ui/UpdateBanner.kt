@@ -44,17 +44,22 @@ fun UpdateBanner(onOpen: () -> Unit, modifier: Modifier = Modifier, vm: UpdateBa
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         ) {
-            Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Icon(Icons.Filled.SystemUpdate, contentDescription = null)
-                Column(Modifier.weight(1f)) {
-                    Text("Update available", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Keys Again ${update.version}" + if (update.isPreRelease) " (beta)" else "",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+            Column(Modifier.padding(start = Spacing.m, end = Spacing.s, top = Spacing.m, bottom = Spacing.xs)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    Icon(Icons.Filled.SystemUpdate, contentDescription = null)
+                    Column(Modifier.weight(1f)) {
+                        Text("Update available", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Keys Again ${update.version}" + if (update.isPreRelease) " (beta)" else "",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
-                TextButton(onClick = vm::dismiss) { Text("Later") }
-                TextButton(onClick = onOpen) { Text("See what's new") }
+                // Actions on their own row so the title never gets squeezed into a narrow column.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = vm::dismiss) { Text("Later") }
+                    TextButton(onClick = onOpen) { Text("See what's new") }
+                }
             }
         }
     }

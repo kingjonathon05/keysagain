@@ -57,6 +57,7 @@ import app.keysagain.ui.KeyNav
 import app.keysagain.ui.NumericStyle
 import app.keysagain.ui.OnKeyNav
 import app.keysagain.ui.Routes
+import app.keysagain.ui.SectionCard
 import app.keysagain.ui.Spacing
 
 /** Routes.CALIBRATE: first-run keyboard setup wizard. */
@@ -95,8 +96,8 @@ fun CalibrateScreen(nav: AppNavigator, vm: CalibrateViewModel = hiltViewModel())
                         Text("Step ${ui.step.ordinal + 1} of ${CalStep.entries.size}: ${ui.step.title}", style = MaterialTheme.typography.labelLarge)
                         LinearProgressIndicator(progress = { (ui.step.ordinal + 1f) / CalStep.entries.size }, modifier = Modifier.fillMaxWidth())
                     }
-                    Card(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
-                        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    SectionCard(title = null, modifier = Modifier.widthIn(max = 720.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                             when (ui.step) {
                                 CalStep.DETECT -> DetectStep(ui, onConnect = { nav.go(Routes.CONNECT) })
                                 CalStep.RANGE -> RangeStep(ui, held, vm, demo = fake != null)
@@ -109,7 +110,8 @@ fun CalibrateScreen(nav: AppNavigator, vm: CalibrateViewModel = hiltViewModel())
                     if (fake != null && ui.step != CalStep.RANGE && ui.capturing) DemoKeys(held, vm, soft = ui.step == CalStep.VELOCITY && ui.velocityPhase == VelocityPhase.SOFT)
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                         if (ui.step != CalStep.DETECT && !ui.capturing) OutlinedButton(onClick = { vm.previous() }) { Text("Back") }
-                        if (!ui.capturing) Button(onClick = { primaryAction(ui, vm, nav) }, enabled = primaryEnabled(ui)) { Text(primaryLabel(ui)) }
+                        // With nothing connected the first step's own "Connect a keyboard" button is the way forward.
+                        if (!ui.capturing && primaryEnabled(ui)) Button(onClick = { primaryAction(ui, vm, nav) }) { Text(primaryLabel(ui)) }
                     }
                     if (!ui.capturing && ui.connected != null) {
                         Text("Tip: the highest C on your keyboard also presses this button.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -172,14 +174,14 @@ private fun ColumnScope.DetectStep(ui: CalibrateUi, onConnect: () -> Unit) {
     Text("Your keyboard", style = MaterialTheme.typography.headlineSmall)
     when (val c = ui.connection) {
         is ConnectionState.Connected -> {
-            Text(if (c.type == ConnectionType.FAKE) "Demo mode: the fake keyboard stands in for a real one, with touch keys on screen." else "${c.deviceName} is connected over ${c.type.label()}.")
+            Text(if (c.type == ConnectionType.FAKE) "Demo mode: tap the on-screen keys in place of a real keyboard." else "${c.deviceName} is connected.")
             if (ui.existing != null) Text("It already has a profile. Recalibrating replaces its settings; you can skip any step to keep the current value.", style = MaterialTheme.typography.bodyMedium)
             Text("Next you'll press the lowest and highest keys, tap along to some clicks, then play softly and loudly. It takes about a minute.", style = MaterialTheme.typography.bodyMedium)
         }
         is ConnectionState.Connecting -> Text("Connecting to ${c.deviceName}…")
         else -> {
             Text("No keyboard is connected yet. Plug in your keyboard with a USB cable, or choose Bluetooth or the microphone.")
-            OutlinedButton(onClick = onConnect) { Text("Connection settings") }
+            Button(onClick = onConnect) { Text("Connect a keyboard") }
         }
     }
 }
@@ -286,9 +288,7 @@ private fun ColumnScope.VelocityStep(ui: CalibrateUi, vm: CalibrateViewModel) {
             Progress(ui.loud.size)
         }
         VelocityPhase.DONE -> {
-            val soft = VelocityCurve.median(ui.soft)
-            val loud = VelocityCurve.median(ui.loud)
-            Text("Softest ≈ $soft, loudest ≈ $loud (raw). Your soft playing now reads as pp and your loud playing as ff.")
+            Text("Your soft playing now counts as pp and your loud playing as ff.")
             ui.curve?.let { CurvePreview(it) }
             TextButton(onClick = vm::redoVelocity) { Text("Play again") }
         }
@@ -320,7 +320,7 @@ private fun CurvePreview(curve: List<Int>) {
         }
         drawPath(path, line, style = Stroke(width = 3.dp.toPx()))
     }
-    Text("Raw velocity → app velocity", style = MaterialTheme.typography.bodySmall)
+    Text("How your touch is read", style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
@@ -332,7 +332,7 @@ private fun ColumnScope.SaveStep(ui: CalibrateUi, vm: CalibrateViewModel) {
         Text("${draft.keyCount} keys: ${Pitch.name(draft.lowestNote)}–${Pitch.name(draft.highestNote)}", style = NumericStyle)
         Text(
             if (draft.connectionType == ConnectionType.MICROPHONE) "Timing: from the audio clock"
-            else "Latency offset: ${fmt(draft.latencyOffsetMs)} ms",
+            else "Timing correction: ${fmt(draft.latencyOffsetMs)} ms",
             style = NumericStyle,
         )
         Text(if (draft.velocityCurve.size == 128) "Touch: calibrated" else "Touch: as the keyboard sends it", style = NumericStyle)
