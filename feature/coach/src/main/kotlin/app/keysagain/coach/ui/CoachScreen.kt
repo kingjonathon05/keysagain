@@ -95,6 +95,7 @@ import app.keysagain.model.PlanBlock
 import app.keysagain.model.PlanBlockKind
 import app.keysagain.ui.AppNavigator
 import app.keysagain.ui.AppScreen
+import app.keysagain.ui.EmptyState
 import app.keysagain.ui.KeyNav
 import app.keysagain.ui.NumericStyle
 import app.keysagain.ui.OnKeyNav
@@ -233,11 +234,11 @@ fun CoachScreen(vm: CoachViewModel, nav: AppNavigator) {
 
 @Composable
 private fun OfflineBanner(onConnect: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.CloudOff, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(Spacing.s))
-            Text("Offline coach — plans and answers come from your practice data.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            Text("Built-in coach: plans and answers come from your own practice.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             TextButton(onClick = onConnect) { Text("Connect Claude") }
         }
     }
@@ -267,7 +268,10 @@ private fun PlanHeader(plan: DailyPlan?, loading: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(plan?.let { "Today · ${PlanText.date(it.epochDay)}" } ?: "Today", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             plan?.let {
-                Text("${it.blocks.count { b -> b.done }}/${it.blocks.size} · ${it.blocks.sumOf { b -> b.minutes }} min", style = NumericStyle)
+                Text(
+                    "${it.blocks.count { b -> b.done }} of ${it.blocks.size} done · ${it.blocks.sumOf { b -> b.minutes }} min",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         if (plan != null) {
@@ -285,9 +289,8 @@ private fun PlanBlockRow(block: PlanBlock, selected: Boolean, onToggle: () -> Un
     Card(
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-        colors = CardDefaults.cardColors(containerColor = if (block.done) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (block.done) 0.dp else 1.dp),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        colors = CardDefaults.cardColors(containerColor = if (block.done) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(Modifier.padding(horizontal = Spacing.s, vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = block.done, onCheckedChange = { onToggle() })
@@ -301,7 +304,7 @@ private fun PlanBlockRow(block: PlanBlock, selected: Boolean, onToggle: () -> Un
                     textDecoration = if (block.done) TextDecoration.LineThrough else null,
                 )
             }
-            Text("${block.minutes}′", style = NumericStyle, modifier = Modifier.padding(start = Spacing.s))
+            Text("${block.minutes} min", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = Spacing.s))
         }
     }
 }
@@ -352,20 +355,20 @@ private fun LazyListScope.insightsItems(
             }
         }
     }
-    if (reports.isEmpty()) item(key = "reports-empty") { Text("Your first report arrives on Sunday evening, or ask for one now.", style = MaterialTheme.typography.bodyMedium) }
+    if (reports.isEmpty()) item(key = "reports-empty") { Text("Your first report arrives on Sunday evening, or ask for one now.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     items(reports.take(4), key = { "r-${it.id}" }) { r -> MessageCard(r, expandedByDefault = r == reports.first()) }
 
     item(key = "sessions-header") { Text("Recent sessions", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = Spacing.m)) }
-    if (sessions.isEmpty()) item(key = "sessions-empty") { Text("Sessions you play show up here. Tap one to hear what went wrong and how to fix it.", style = MaterialTheme.typography.bodyMedium) }
+    if (sessions.isEmpty()) item(key = "sessions-empty") { Text("Sessions you play show up here. Tap Explain on one to hear what went wrong and how to fix it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     items(sessions, key = { "s-${it.id}" }) { s ->
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
             Column(Modifier.padding(Spacing.m)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(s.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(s.epochMs))} · ${s.minutes} min", style = MaterialTheme.typography.bodySmall)
                     }
-                    s.score?.let { Text("$it", style = NumericStyle, modifier = Modifier.padding(horizontal = Spacing.s)) }
+                    s.score?.let { Text("$it%", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = Spacing.s)) }
                     val loading = s.id in busy.explaining
                     TextButton(onClick = { onExplain(s.id) }, enabled = !loading) {
                         if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text(if (s.id in explanations) "Again" else "Explain")
@@ -414,9 +417,10 @@ private fun ChatPane(
                 }
             }
             if (messages.isEmpty()) item(key = "empty") {
-                Text(
-                    "Ask anything — \"why do I keep rushing?\", \"what should I work on this week?\", \"how do I practise the left hand in bar 12?\"",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                EmptyState(
+                    title = "Ask your coach",
+                    body = "Try \"Why do I keep rushing?\", \"What should I work on this week?\" or \"How do I practise the left hand in bar 12?\"",
+                    icon = Icons.Filled.AutoAwesome,
                 )
             }
         }
@@ -470,7 +474,7 @@ private fun MessageCard(m: CoachMessage, expandedByDefault: Boolean) {
         CoachMessageKind.WEEKLY_REPORT -> "Weekly report"
         else -> "Coach"
     }
-    Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
+    Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(Spacing.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))

@@ -32,6 +32,13 @@ import kotlin.math.roundToInt
 /** Practice minutes per day or per week (Vico column chart). */
 @Composable
 fun MinutesChart(series: TrendSeries, modifier: Modifier = Modifier) {
+    if (series.y.none { it > 0.0 }) {
+        // An all-zero chart rendered axis labels like "1m 0m 0m 0m"; say it plainly instead.
+        Text("No practice in this period yet. Minutes you play show up here.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+        return
+    }
+    // Whole-minute steps on the axis: round the top up to a multiple of 5 (at least 10 minutes).
+    val top = remember(series) { (kotlin.math.ceil((series.y.maxOrNull() ?: 0.0) / 5.0) * 5.0).coerceAtLeast(10.0) }
     val producer = remember { CartesianChartModelProducer() }
     LaunchedEffect(series) {
         producer.runTransaction { columnModel { series(series.x, series.y) } }
@@ -47,6 +54,7 @@ fun MinutesChart(series: TrendSeries, modifier: Modifier = Modifier) {
                     ColumnCartesianLayer.ColumnProvider.series(
                         rememberLineComponent(fill = Fill(MaterialTheme.colorScheme.primary), thickness = if (series.stepDays == 1) 6.dp else 14.dp),
                     ),
+                    rangeProvider = remember(top) { CartesianLayerRangeProvider.fixed(minY = 0.0, maxY = top) },
                 ),
                 startAxis = VerticalAxis.rememberStart(valueFormatter = CartesianValueFormatter.decimal(0, suffix = "m")),
                 bottomAxis = HorizontalAxis.rememberBottom(
@@ -64,7 +72,7 @@ fun MinutesChart(series: TrendSeries, modifier: Modifier = Modifier) {
 @Composable
 fun AccuracyChart(daily: TrendSeries, average: TrendSeries, modifier: Modifier = Modifier) {
     if (daily.isEmpty) {
-        Text("No scored sessions in this period yet.", style = MaterialTheme.typography.bodyMedium, modifier = modifier)
+        Text("No scored sessions in this period yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
         return
     }
     val producer = remember { CartesianChartModelProducer() }
