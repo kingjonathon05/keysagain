@@ -68,6 +68,9 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest :core:model:test :core:testing:test
 
+      - name: Fetch MediaPipe hand model (posture camera)
+        run: bash feature/importer/scripts/fetch_hand_model.sh
+
       - name: Build signed release APK
         env:
           KEYSAGAIN_KEYSTORE_PASSWORD: ${{ secrets.KEYSAGAIN_KEYSTORE_PASSWORD }}

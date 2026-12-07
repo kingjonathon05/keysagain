@@ -14,3 +14,6 @@ keystore.properties
 .env
 backend/secrets/
 backend/data/
+
+# MediaPipe model, fetched by feature/importer/scripts/fetch_hand_model.sh (release.yml does this)
+feature/importer/src/main/assets/mediapipe/hand_landmarker.task
