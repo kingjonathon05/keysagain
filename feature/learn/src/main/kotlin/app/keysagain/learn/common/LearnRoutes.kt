@@ -29,6 +29,8 @@ object LearnRoutes {
     const val MODE_FLOW = "flow"
     const val MODE_DUET = "duet"
     const val MODE_PLAYBACK = "playback" // followed by ":<sessionId>"
+    /** Opens the studio playing the piece back (Listen) before practising. */
+    const val MODE_LISTEN = "listen"
 
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -36,6 +38,7 @@ object LearnRoutes {
         build(Routes.STUDIO, ARG_PIECE to pieceId, ARG_EXERCISE to exercise?.let { json.encodeToString(ExerciseSpec.serializer(), it) }, ARG_MODE to mode, ARG_LESSON to lessonId)
 
     fun playback(sessionId: String) = studio(mode = "$MODE_PLAYBACK:$sessionId")
+    fun listen(pieceId: String) = studio(pieceId = pieceId, mode = MODE_LISTEN)
     fun theory(topic: String? = null, lessonId: String? = null) = build(Routes.THEORY, ARG_TOPIC to topic, ARG_LESSON to lessonId)
     fun ear(topic: String? = null, lessonId: String? = null) = build(Routes.EAR, ARG_TOPIC to topic, ARG_LESSON to lessonId)
     fun sightReading(level: Int? = null, lessonId: String? = null) = build(Routes.SIGHT_READING, ARG_LEVEL to level?.toString(), ARG_LESSON to lessonId)

@@ -19,6 +19,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -146,7 +150,7 @@ fun LibraryRoute(nav: AppNavigator, vm: LibraryViewModel = hiltViewModel()) {
         Adaptive(Modifier.padding(pad)) { layout ->
             if (layout.twoPane) {
                 Row(Modifier.fillMaxSize()) {
-                    PieceList(state, vm, Modifier.weight(1f).fillMaxHeight())
+                    PieceList(state, vm, Modifier.weight(1f).fillMaxHeight(), onListen = { nav.go(LearnRoutes.listen(it)) })
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.m)) {
                         state.selected?.let { PieceDetail(it, nav) } ?: EmptyState("Pick a piece", "Its details and practice options appear here.")
                     }
@@ -154,7 +158,7 @@ fun LibraryRoute(nav: AppNavigator, vm: LibraryViewModel = hiltViewModel()) {
             } else {
                 Column(Modifier.fillMaxSize()) {
                     state.selected?.let { Card(Modifier.padding(Spacing.m)) { Column(Modifier.padding(Spacing.m)) { PieceDetail(it, nav) } } }
-                    PieceList(state, vm, Modifier.weight(1f))
+                    PieceList(state, vm, Modifier.weight(1f), onListen = { nav.go(LearnRoutes.listen(it)) })
                 }
             }
         }
@@ -162,7 +166,7 @@ fun LibraryRoute(nav: AppNavigator, vm: LibraryViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun PieceList(state: LibraryState, vm: LibraryViewModel, modifier: Modifier) {
+private fun PieceList(state: LibraryState, vm: LibraryViewModel, modifier: Modifier, onListen: (String) -> Unit) {
     Column(modifier) {
         OutlinedTextField(
             value = state.query, onValueChange = vm::setQuery, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m),
@@ -180,7 +184,12 @@ private fun PieceList(state: LibraryState, vm: LibraryViewModel, modifier: Modif
                 ListItem(
                     headlineContent = { Text(p.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = { Text(listOfNotNull(p.composer, p.amebGrade?.let { "Grade ${trimGrade(it)}" }, p.arrangementLevel.takeIf { it != ArrangementLevel.FULL }?.name?.lowercase()).joinToString(" · ")) },
-                    trailingContent = { row.bestScore?.let { Text("${it.roundToInt()}%") } },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            row.bestScore?.let { Text("${it.roundToInt()}%") }
+                            IconButton(onClick = { onListen(p.id) }) { Icon(Icons.Filled.Headphones, contentDescription = "Listen to ${p.title}") }
+                        }
+                    },
                     colors = if (row.piece.id == state.selectedId) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
                     modifier = Modifier.clickable { vm.select(p.id) },
                 )
@@ -206,6 +215,11 @@ private fun PieceDetail(row: PieceRow, nav: AppNavigator) {
     }
     Spacer(Modifier.height(Spacing.s))
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        FilledTonalButton(onClick = { nav.go(LearnRoutes.listen(p.id)) }) {
+            Icon(Icons.Filled.Headphones, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(Spacing.xs))
+            Text("Listen")
+        }
         OutlinedButton(onClick = { nav.go(LearnRoutes.studio(pieceId = p.id, mode = LearnRoutes.MODE_DUET)) }) { Text("Duet") }
         OutlinedButton(onClick = { nav.go(Routes.simplify(p.id)) }) { Text("Simplify") }
     }

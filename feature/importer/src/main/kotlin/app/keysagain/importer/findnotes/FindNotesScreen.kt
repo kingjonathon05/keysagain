@@ -31,6 +31,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -48,6 +49,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -111,6 +114,7 @@ fun FindNotesScreen(
         }
     }
     val openStudio: (String) -> Unit = { id -> nav.go(Routes.studio(pieceId = id)) }
+    val openListen: (String) -> Unit = { id -> nav.go(Routes.studio(pieceId = id, mode = STUDIO_MODE_LISTEN)) }
     val openUrl: (String) -> Unit = { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
     val transcribe = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { library.importAudio(uri, null, search.ui.value.query); tab = FindTab.LIBRARY }
@@ -137,7 +141,7 @@ fun FindNotesScreen(
                 val tabActions: List<() -> Unit> = FindTab.entries.map { t -> { tab = t } }
                 when (tab) {
                     FindTab.SEARCH -> SearchTab(search, tabActions, showSnack, openStudio, openUrl, onTranscribe = { transcribe.launch(arrayOf("audio/*")) })
-                    FindTab.LIBRARY -> LibraryTab(library, tabActions, showSnack, openStudio, onSimplify = { nav.go(Routes.simplify(it)) }, onClassic = { nav.go(SONGS_WISHLIST_ROUTE) })
+                    FindTab.LIBRARY -> LibraryTab(library, tabActions, showSnack, openStudio, openListen, onSimplify = { nav.go(Routes.simplify(it)) }, onClassic = { nav.go(SONGS_WISHLIST_ROUTE) })
                     FindTab.SPOTIFY -> SpotifyTab(spotify, tabActions, showSnack, openStudio, onConnect = { nav.go(Routes.CONNECTIONS) })
                 }
             }
@@ -212,6 +216,7 @@ fun PreviewPanel(
                     val display = remember(score) { NoteDisplayState(score = score, showFingering = false) }
                     val map = remember(score) { score.tempoMap }
                     FallingNotesView(display, positionTick = { map.msToTick(player.elapsedMs().toDouble()) }, lowestNote = low, highestNote = high.coerceAtMost(108), modifier = Modifier.fillMaxWidth().height(220.dp))
+                    PreviewProgress(playing, player, lengthMs = remember(score) { PreviewLogic.lengthMs(score) })
                 } ?: Text("No notes to show in the first 30 seconds of the chosen tracks.", style = MaterialTheme.typography.bodySmall)
                 Text(if (player.throughKeyboard) "Plays through your keyboard's speakers" else "Plays through the phone", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -239,6 +244,41 @@ fun PreviewPanel(
             }
         }
     }
+}
+
+/** Elapsed / length bar under the preview's falling notes, updated every frame while it plays. */
+@Composable
+private fun PreviewProgress(playing: Boolean, player: PreviewPlayer, lengthMs: Long) {
+    var elapsed by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(playing) {
+        elapsed = 0L
+        while (playing) { withFrameMillis { }; elapsed = player.elapsedMs() }
+    }
+    val shown = elapsed.coerceIn(0L, lengthMs)
+    Column(Modifier.fillMaxWidth()) {
+        LinearProgressIndicator(progress = { PreviewLogic.progress(shown, lengthMs) }, modifier = Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.xs)) {
+            Text(PreviewLogic.clock(shown), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+            Text(PreviewLogic.clock(lengthMs), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+/** Studio `mode` argument that opens a piece playing back (matches :feature:learn's LearnRoutes.MODE_LISTEN). */
+const val STUDIO_MODE_LISTEN = "listen"
+
+/** Preview timing helpers (pure, unit-tested). */
+object PreviewLogic {
+    /** Length of the preview: the end of its last note, capped at [PreviewPlayer.PREVIEW_MS]; at least 1 ms. */
+    fun lengthMs(score: app.keysagain.model.Score): Long {
+        val map = score.tempoMap
+        val end = score.notes.maxOfOrNull { map.tickToMs(it.startTick + it.durationTicks) } ?: 0.0
+        return end.toLong().coerceIn(1L, PreviewPlayer.PREVIEW_MS)
+    }
+
+    fun progress(elapsedMs: Long, lengthMs: Long): Float = if (lengthMs <= 0) 0f else (elapsedMs.toFloat() / lengthMs).coerceIn(0f, 1f)
+
+    fun clock(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
 }
 
 /** Keyboard actions for [PreviewPanel] in its index order. */
