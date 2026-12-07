@@ -113,7 +113,12 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 }
 
 @Composable
-fun ModuleCard(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color = MaterialTheme.colorScheme.primary, selected: Boolean = false) {
+fun ModuleCard(
+    title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier,
+    accent: Color = MaterialTheme.colorScheme.primary, selected: Boolean = false,
+    /** Lines reserved for the subtitle; 2 in a grid so cards in a row line up. */
+    subtitleLines: Int = 1,
+) {
     Card(
         onClick = onClick, modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -126,8 +131,7 @@ fun ModuleCard(title: String, subtitle: String, icon: ImageVector, onClick: () -
             Spacer(Modifier.width(Spacing.m))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // Two lines reserved so cards in a grid row line up.
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = subtitleLines, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

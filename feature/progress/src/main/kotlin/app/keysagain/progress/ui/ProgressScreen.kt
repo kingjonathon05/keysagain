@@ -255,7 +255,7 @@ private fun SummaryCard(summary: ProgressSummary?, due: Int, onOpenRepertoire: (
             Column(Modifier.width(200.dp)) {
                 Text("Today ${summary.todayMinutes} of ${summary.goalMinutes} min", style = MaterialTheme.typography.titleMedium)
                 LinearProgressIndicator(progress = { (summary.todayMinutes.toFloat() / summary.goalMinutes.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                Text("${ProgressUiModel.formatMinutes(summary.totalMs)} in ${summary.totalSessions} sessions", style = MaterialTheme.typography.bodySmall)
+                Text("${ProgressUiModel.formatMinutes(summary.totalMs)} in ${summary.totalSessions} ${if (summary.totalSessions == 1) "session" else "sessions"}", style = MaterialTheme.typography.bodySmall)
             }
             FilledTonalButton(onClick = onOpenRepertoire) { Text(if (due > 0) "Repertoire · $due due" else "Repertoire") }
         }

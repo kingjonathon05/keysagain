@@ -62,13 +62,15 @@ fun QuestionPanel(
             Text(state.played.joinToString("  ") { Notes.name(it) }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AnswerBanner(state.evaluation.mark, when (state.evaluation.outcome) {
-            Outcome.PENDING -> state.evaluation.message ?: if (state.playingAudio) "Listen…" else "Answer on the keys"
+            Outcome.PENDING -> state.evaluation.message ?: if (state.playingAudio) "Listen…" else "Play it on your keyboard or tap the keys below"
             Outcome.RIGHT -> "Right! " + (state.evaluation.message ?: "")
             Outcome.WRONG -> state.evaluation.message ?: "Not quite"
         }, Modifier.widthIn(max = 560.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             if (q.audio.isNotEmpty()) OutlinedButton(onClick = onReplay, enabled = !state.playingAudio) { Icon(Icons.AutoMirrored.Filled.VolumeUp, null); Text(" Hear again") }
-            Button(onClick = onNext) { Icon(Icons.Filled.SkipNext, null); Text(if (state.evaluation.outcome == Outcome.PENDING) " Skip" else " Next") }
+            // Skipping is the secondary choice; once answered, Next is the main action.
+            if (state.evaluation.outcome == Outcome.PENDING) OutlinedButton(onClick = onNext) { Icon(Icons.Filled.SkipNext, null); Text(" Skip") }
+            else Button(onClick = onNext) { Icon(Icons.Filled.SkipNext, null); Text(" Next") }
         }
         Spacer(Modifier.weight(1f))
         val highlights = remember(state.played, state.evaluation, q) {

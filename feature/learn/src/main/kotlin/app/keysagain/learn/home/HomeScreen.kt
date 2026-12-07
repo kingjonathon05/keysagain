@@ -154,7 +154,7 @@ fun HomeScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) { PlanCard(state, selected, onStart, onToggle, onRegenerate) }
                     item(span = { GridItemSpan(maxLineSpan) }) { ContinueCard(state, onContinue) }
                     item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Explore") }
-                    items(modules, key = { it.route }) { m -> ModuleCard(m.title, m.subtitle, m.icon, onClick = { go(m.route) }) }
+                    items(modules, key = { it.route }) { m -> ModuleCard(m.title, m.subtitle, m.icon, onClick = { go(m.route) }, subtitleLines = 2) }
                 }
             }
         }
@@ -281,7 +281,7 @@ private fun ModuleGrid(modifier: Modifier, columns: Int, go: (String) -> Unit) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = Spacing.m),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Explore") }
-        items(modules, key = { it.route }) { m -> ModuleCard(m.title, m.subtitle, m.icon, onClick = { go(m.route) }) }
+        items(modules, key = { it.route }) { m -> ModuleCard(m.title, m.subtitle, m.icon, onClick = { go(m.route) }, subtitleLines = 2) }
         item(span = { GridItemSpan(maxLineSpan) }) {
             AssistChip(onClick = { go(Routes.GAMES) }, label = { Text("Daily challenge") }, leadingIcon = { Icon(Icons.Filled.Celebration, null) })
         }

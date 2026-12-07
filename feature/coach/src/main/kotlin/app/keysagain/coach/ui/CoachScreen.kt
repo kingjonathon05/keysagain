@@ -265,18 +265,17 @@ private fun LazyListScope.todayItems(
 @Composable
 private fun PlanHeader(plan: DailyPlan?, loading: Boolean) {
     Column(Modifier.fillMaxWidth().padding(bottom = Spacing.xs)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(plan?.let { "Today · ${PlanText.date(it.epochDay)}" } ?: "Today", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            plan?.let {
+        Text(plan?.let { "Today · ${PlanText.date(it.epochDay)}" } ?: "Today", style = MaterialTheme.typography.headlineSmall)
+        if (plan != null) {
+            Spacer(Modifier.size(Spacing.xs))
+            // Progress sits under the title so a long date or large text never squeezes it.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                SourceChip(plan.source)
                 Text(
-                    "${it.blocks.count { b -> b.done }} of ${it.blocks.size} done · ${it.blocks.sumOf { b -> b.minutes }} min",
+                    "${plan.blocks.count { b -> b.done }} of ${plan.blocks.size} done · ${plan.blocks.sumOf { b -> b.minutes }} min",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        if (plan != null) {
-            Spacer(Modifier.size(Spacing.xs))
-            SourceChip(plan.source)
             plan.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = Spacing.s)) }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.s))

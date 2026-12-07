@@ -81,7 +81,7 @@ private val DarkScheme = darkColorScheme(
     primaryContainer = Color(0xFF2B3576), onPrimaryContainer = Color(0xFFDFE3FF),
     inversePrimary = Indigo,
     secondary = Color(0xFFE6B866), onSecondary = Color(0xFF2B1D04),
-    secondaryContainer = Color(0xFF4A3814), onSecondaryContainer = Color(0xFFF6E0B4),
+    secondaryContainer = Color(0xFF3D3628), onSecondaryContainer = Color(0xFFF6E0B4),
     tertiary = Color(0xFF7FD3BC), onTertiary = Color(0xFF00382D),
     tertiaryContainer = Color(0xFF1D4A40), onTertiaryContainer = Color(0xFFC6F0E3),
     background = Color(0xFF111217), onBackground = Color(0xFFECEAE4),
