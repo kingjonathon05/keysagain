@@ -88,7 +88,7 @@ class OkHttpNotesClient(
 
     private suspend fun endpoint(): Endpoint {
         val s = settings.current()
-        if (!s.isPaired) throw BackendException(0, NotesClient.NOT_PAIRED, "Find Notes searches on your Keys Again backend. Pair it in Connections first.")
+        if (!s.isPaired) throw BackendException(0, NotesClient.NOT_PAIRED, "Find Notes searches on your Keys Again server. Pair it in Connections first.")
         return Endpoint(s.backendUrl!!, s.deviceToken)
     }
 
@@ -103,7 +103,7 @@ class OkHttpNotesClient(
             addQueryParameter("high", query.highestNote.toString())
             addQueryParameter("pianoOnly", query.pianoOnly.toString())
             query.difficulty?.let { addQueryParameter("difficulty", it.name) }
-        }?.build() ?: throw BackendException(0, "bad_url", "Backend URL is not valid: ${ep.baseUrl}")
+        }?.build() ?: throw BackendException(0, "bad_url", "That server address doesn't look right: ${ep.baseUrl}")
         val call = http.newCall(
             Request.Builder().url(url).get().header("Accept", "application/x-ndjson").auth(ep).build(),
         )
@@ -120,7 +120,7 @@ class OkHttpNotesClient(
                 close()
             } catch (e: IOException) {
                 if (call.isCanceled()) close() // the collector went away; nothing to report
-                else close(e as? BackendException ?: BackendException(0, "network", "Can't reach the backend (${e.message ?: e.javaClass.simpleName})", e))
+                else close(e as? BackendException ?: BackendException(0, "network", "Can't reach your Keys Again server. Check the address and your connection.", e))
             } catch (e: Throwable) {
                 close(e)
             }
@@ -165,12 +165,12 @@ class OkHttpNotesClient(
         val request = try {
             Request.Builder().url(ep.baseUrl.trimEnd('/') + path).method(method, body).header("Accept", accept).auth(ep).build()
         } catch (e: IllegalArgumentException) {
-            throw BackendException(0, "bad_url", "Backend URL is not valid: ${ep.baseUrl}", e)
+            throw BackendException(0, "bad_url", "That server address doesn't look right: ${ep.baseUrl}", e)
         }
         return try {
             http.newCall(request).await()
         } catch (e: IOException) {
-            throw BackendException(0, "network", "Can't reach the backend (${e.message ?: e.javaClass.simpleName})", e)
+            throw BackendException(0, "network", "Can't reach your Keys Again server. Check the address and your connection.", e)
         }
     }
 
@@ -179,7 +179,7 @@ class OkHttpNotesClient(
             if (!res.isSuccessful) throw res.toError()
             val text = res.body.string()
             try { json.decodeFromString(ser, text) } catch (e: Exception) {
-                throw BackendException(res.code, "bad_response", "Unexpected response from the backend", e)
+                throw BackendException(res.code, "bad_response", "Your Keys Again server sent an unexpected reply.", e)
             }
         }
 
@@ -194,7 +194,7 @@ class OkHttpNotesClient(
         val err = runCatching { json.decodeFromString(ApiError.serializer(), text) }.getOrNull()
         return BackendException(
             code, err?.code ?: if (code == 401) "unauthorized" else "http_$code",
-            err?.message ?: if (code == 401) "This phone is no longer paired with the backend" else "Backend error $code",
+            err?.message ?: if (code == 401) "This phone is no longer paired with your Keys Again server. Pair it again in Connections." else "Your Keys Again server had a problem (error $code). Try again later.",
         )
     }
 }

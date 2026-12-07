@@ -85,12 +85,12 @@ class OkHttpBackendApi(private val http: OkHttpClient, private val json: Json) :
                 .apply { ep.token?.let { header("Authorization", "Bearer $it") } }
                 .build()
         } catch (e: IllegalArgumentException) {
-            throw BackendException(0, "bad_url", "Backend URL is not valid: ${ep.baseUrl}", e)
+            throw BackendException(0, "bad_url", "That server address doesn't look right: ${ep.baseUrl}", e)
         }
         val response = try {
             http.newCall(request).await()
         } catch (e: IOException) {
-            throw BackendException(0, "network", "Can't reach the backend (${e.message ?: e.javaClass.simpleName})", e)
+            throw BackendException(0, "network", "Can't reach your Keys Again server. Check the address and your connection.", e)
         }
         response.use { res ->
             val text = res.body.string()
@@ -98,13 +98,13 @@ class OkHttpBackendApi(private val http: OkHttpClient, private val json: Json) :
                 val err = runCatching { json.decodeFromString(ApiError.serializer(), text) }.getOrNull()
                 throw BackendException(
                     res.code, err?.code ?: if (res.code == 401) "unauthorized" else "http_${res.code}",
-                    err?.message ?: if (res.code == 401) "This phone is no longer paired with the backend" else "Backend error ${res.code}",
+                    err?.message ?: if (res.code == 401) "This phone is no longer paired with your Keys Again server. Pair it again in Connections." else "Your Keys Again server had a problem (error ${res.code}). Try again later.",
                 )
             }
             return try {
                 json.decodeFromString(ser, text)
             } catch (e: Exception) {
-                throw BackendException(res.code, "bad_response", "Unexpected response from the backend", e)
+                throw BackendException(res.code, "bad_response", "Your Keys Again server sent an unexpected reply.", e)
             }
         }
     }

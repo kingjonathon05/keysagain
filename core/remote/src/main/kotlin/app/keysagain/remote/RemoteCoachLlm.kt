@@ -28,7 +28,7 @@ class RemoteCoachLlm(
 
     override suspend fun complete(system: String, messages: List<LlmMessage>, maxTokens: Int): String {
         val s = settings.current()
-        if (!s.isPaired) throw BackendException(0, "not_paired", "Pair this phone with the backend on Connections to use the AI coach")
+        if (!s.isPaired) throw BackendException(0, "not_paired", "Pair this phone with your Keys Again server in Connections to use the AI coach.")
         val res = api.complete(Endpoint(s.backendUrl!!, s.deviceToken), LlmCompleteRequest(system, messages, maxTokens))
         return res.text
     }

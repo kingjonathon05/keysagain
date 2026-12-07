@@ -72,7 +72,7 @@ class ConnectionsViewModel @Inject constructor(
 
     fun pair() {
         val url = normalizeBackendUrl(ui.value.urlInput)
-            ?: return ui.update { it.copy(error = "Enter the backend address, e.g. https://keys.example.com") }
+            ?: return ui.update { it.copy(error = "Enter your server address, e.g. https://keys.example.com") }
         val code = ui.value.codeInput.filter { it.isLetterOrDigit() }
         if (code.length != 8) return ui.update { it.copy(error = "The pair code has 8 characters (XXXX-XXXX)") }
         viewModelScope.launch {

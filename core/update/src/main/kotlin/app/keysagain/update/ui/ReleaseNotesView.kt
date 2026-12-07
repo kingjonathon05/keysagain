@@ -42,8 +42,16 @@ fun ReleaseNotesView(markdown: String, modifier: Modifier = Modifier, maxBlocks:
     }
 }
 
+/** Commit hashes the release workflow appends to each line, e.g. " (2b6023d)": noise for a reader. */
+private val TRAILING_COMMIT = Regex("""\s*\((?:[0-9a-f]{7,40})\)\s*$""")
+
 private fun annotated(spans: List<ReleaseNotes.Span>): AnnotatedString = buildAnnotatedString {
-    for (s in spans) {
+    val cleaned = spans.toMutableList()
+    if (cleaned.isNotEmpty()) {
+        val last = cleaned.last()
+        cleaned[cleaned.lastIndex] = last.copy(text = last.text.replace(TRAILING_COMMIT, ""))
+    }
+    for (s in cleaned) {
         when {
             s.code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(s.text) }
             s.bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(s.text) }

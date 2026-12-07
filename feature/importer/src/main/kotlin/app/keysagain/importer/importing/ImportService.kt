@@ -134,7 +134,7 @@ class ImportService @Inject constructor(
                     localFile = local)
             }
             OmrResult.NotConfigured -> throw ImportException(
-                "Sheet-music scanning runs on your Keys Again backend, which isn't set up. Add it in Connections, or import a MusicXML file instead.",
+                "Sheet-music scanning runs on your Keys Again server, which isn't set up. Add it in Connections, or import a MusicXML file instead.",
                 offerMusicXml = true,
             )
             is OmrResult.Offline -> throw ImportException("${r.message} You can import a MusicXML file instead.", offerMusicXml = true)
