@@ -50,6 +50,8 @@ class NotesSearchEngine(
     private val store: NotesStore,
     private val clock: () -> Long,
     private val perSourceCap: Int = 8,
+    /** Site search requests per source and search, fallback queries included. */
+    private val maxSiteQueries: Int = 5,
     private val sourceTimeoutMs: Long = 240_000,
 ) {
     private val log = LoggerFactory.getLogger("notes.search")
@@ -108,15 +110,16 @@ class NotesSearchEngine(
         var cachedHere = true
         try {
             withTimeout(sourceTimeoutMs) {
-                val query = NotesQuery(req.q, req.artist)
-                val key = queryKey(req.q, req.artist)
+                val key = listingKey(req.q, req.artist)
                 val listing = withContext(Dispatchers.IO) { store.listing(c.source, key) } ?: run {
                     cachedHere = false
-                    c.search(query, fetcher).also { withContext(Dispatchers.IO) { store.putListing(c.source, key, it) } }
+                    listingFor(c, req).also { withContext(Dispatchers.IO) { store.putListing(c.source, key, it) } }
                 }
                 val top = listing
-                    .map { it to MatchScorer.textScore(req.q, req.artist, candidateText(it), it.artist, it.fileName).total }
-                    .sortedWith(compareByDescending<Pair<NotesCandidate, Int>> { it.second }.thenBy { it.first.rank })
+                    .map { it to MatchScorer.textScore(req.q, req.artist, candidateText(it), it.artist, it.fileName) }
+                    // A listing can hold unrelated songs (an artist-wide fallback search): don't download those.
+                    .filter { it.second.title >= MIN_TITLE_POINTS }
+                    .sortedWith(compareByDescending<Pair<NotesCandidate, MatchScorer.TextScore>> { it.second.total }.thenBy { it.first.rank })
                     .take(perSourceCap)
                     .map { it.first }
                 var robotsBlocked = 0
@@ -166,6 +169,34 @@ class NotesSearchEngine(
             log.info("{} failed: {}", c.source, e.toString())
             fail(c, sent, e.message ?: e.javaClass.simpleName, out)
         }
+    }
+
+    /**
+     * The site's listing for [req]: the query as given, then its [NotesQuery.variants] (one site request each, through
+     * the polite queue) until a listing holds a good title match or [maxSiteQueries] requests were made. Listings are
+     * merged (first listing first). A failing fallback request ends the loop with what was found; only a failing
+     * first request fails the source.
+     */
+    private suspend fun listingFor(c: NotesConnector, req: NotesSearchRequest): List<NotesCandidate> {
+        val query = NotesQuery(req.q, req.artist)
+        if (c.handlesVariants) return c.search(query, fetcher)
+        val variants = query.variants().ifEmpty { listOf(query) }.take(maxSiteQueries)
+        val merged = LinkedHashMap<String, NotesCandidate>()
+        for ((i, v) in variants.withIndex()) {
+            val found = try {
+                c.search(v, fetcher)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (i == 0) throw e
+                log.info("{} fallback query '{}' failed: {}", c.source, v.title, e.toString())
+                break
+            }
+            for (cand in found) merged.putIfAbsent(cand.fileUrl, cand.copy(rank = merged.size))
+            val good = merged.values.any { MatchScorer.textScore(req.q, req.artist, candidateText(it), it.artist, it.fileName).title >= GOOD_TITLE_POINTS }
+            if (good) break
+        }
+        return merged.values.toList()
     }
 
     private suspend fun fail(c: NotesConnector, sent: Int, msg: String, out: SendChannel<NotesSearchEvent>) {
@@ -245,6 +276,20 @@ class NotesSearchEngine(
         fun candidateText(c: NotesCandidate) = listOfNotNull(c.title, c.artist).joinToString(" ")
 
         fun queryKey(q: String, artist: String?) = TextMatch.normalizeTitle(q) + "|" + (artist?.let { TextMatch.normalizeArtist(it) } ?: "")
+
+        /**
+         * Listing cache key: [queryKey] plus the search strategy's version, so listings cached by an older strategy
+         * (e.g. an empty single-query listing) aren't reused for 30 days after an upgrade.
+         */
+        fun listingKey(q: String, artist: String?) = "v$LISTING_VERSION|" + queryKey(q, artist)
+
+        const val LISTING_VERSION = 2
+
+        /** Title points (of 40) a listing entry needs to be downloaded at all (similarity 0.4). */
+        const val MIN_TITLE_POINTS = 16
+
+        /** Title points (of 40) that count as "found it": no more fallback queries (similarity 0.75). */
+        const val GOOD_TITLE_POINTS = 30
 
         /** Stable result id: sha-1 of source + file URL. */
         fun resultId(source: NotesSource, fileUrl: String): String =

@@ -44,19 +44,24 @@ class VgMusicConnector(
             if (html != null) entries += parseConsole(html, url)
         }
         if (entries.isEmpty()) throw SourceException("VGMusic catalogue is empty (no console page could be read)")
-        val q = query.cleanTitle
+        // Local search, so every fallback query is free: the best of the song name alone and game + song.
+        val queries = query.variants().map { it.cleanTitle }.ifEmpty { listOf(query.cleanTitle) }
         return entries.asSequence()
-            .map { it to TextMatch.titleSimilarity(q, "${it.game} ${it.song}") }
+            .map { e -> e to queries.maxOf { q -> maxOf(TextMatch.titleSimilarity(q, e.song), TextMatch.titleSimilarity(q, "${e.game} ${e.song}")) } }
             .filter { it.second >= 0.45 }
             .sortedByDescending { it.second }
             .take(30)
             .mapIndexed { i, (e, _) ->
+                // The game goes in the artist slot: the scorer then matches the song name as the title and doesn't
+                // count game words ("Clock Tower") towards a query like "Clocks".
                 NotesCandidate(
-                    source = NotesSource.VGMUSIC, title = "${e.game} - ${e.song}", artist = null,
+                    source = NotesSource.VGMUSIC, title = e.song, artist = e.game.ifBlank { null },
                     fileUrl = e.fileUrl, pageUrl = e.fileUrl.substringBeforeLast('/') + "/", fileName = e.fileUrl.substringAfterLast('/'), rank = i,
                 )
             }.toList()
     }
+
+    override val handlesVariants: Boolean get() = true
 
     override suspend fun download(candidate: NotesCandidate, fetch: Fetcher): Downloaded = fetch.midi(candidate.fileUrl)
 

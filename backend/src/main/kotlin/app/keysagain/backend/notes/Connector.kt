@@ -7,9 +7,48 @@ import java.net.URLEncoder
 
 /** What a search asks for: a title (or free text) and, when known, the artist. */
 data class NotesQuery(val title: String, val artist: String? = null) {
-    /** Title cleaned for a site's search box ("Clocks - Remastered 2008" -> "Clocks"). */
-    val cleanTitle: String get() = TextMatch.searchText(title)
-    val titleAndArtist: String get() = listOfNotNull(cleanTitle, artist?.let { TextMatch.splitArtists(it).firstOrNull() }).joinToString(" ")
+    /** Title cleaned for a site's search box ("Clocks - Remastered 2008" -> "Clocks", "Don't Stop" -> "Dont Stop"). */
+    val cleanTitle: String get() = TextMatch.siteQuery(title)
+    val titleAndArtist: String get() = listOfNotNull(cleanTitle, artist?.let { TextMatch.splitArtists(it).firstOrNull() }?.let(TextMatch::siteQuery)).joinToString(" ")
+
+    /**
+     * The queries to try on a site, best first. The sites match the search text literally against titles, so a query
+     * that also names the artist ("let it be beatles") or carries an accent the site doesn't ("Gymnopedie" vs
+     * "Gymnopédie") finds nothing. The first entry is this query; then, for free text (no [artist]), the two sides of an
+     * explicit "Title - Artist" / "Title by Artist" and the text with one or two words dropped from the end or the start
+     * (where an artist name usually sits); for a title + artist query, the artist alone (Mutopia and MidiWorld match
+     * composers and artists too). An accented word also gives its stem before the accent ("Gymnopédie" -> "Gymnop").
+     */
+    fun variants(): List<NotesQuery> {
+        val base = cleanTitle
+        val out = LinkedHashSet<String>()
+        out += base
+        val typed = TextMatch.searchText(title)
+        for (word in typed.split(' ')) {
+            val stem = word.takeWhile { it.code < 128 }
+            if (stem.length in 4 until word.length && word[stem.length].isLetter()) out += stem
+        }
+        if (artist.isNullOrBlank()) {
+            SEPARATOR.split(typed).map(TextMatch::siteQuery).filter { it.isNotBlank() }.takeIf { it.size == 2 }?.let { out += it }
+            val words = base.split(' ').filter { it.isNotEmpty() }
+            for (k in 1..2) {
+                if (words.size - k < 1) break
+                out += words.dropLast(k).joinToString(" ")
+                out += words.drop(k).joinToString(" ")
+            }
+        } else {
+            TextMatch.splitArtists(artist).firstOrNull()?.let { out += TextMatch.siteQuery(it) }
+        }
+        return out.filter { v -> v.count(Char::isLetterOrDigit) >= 3 && v.lowercase().split(' ').any { it.isNotEmpty() && it !in FILLER } }
+            .map { if (it == base) this else NotesQuery(it, artist) }
+    }
+
+    private companion object {
+        val SEPARATOR = Regex("\\s+(?:[-–—]|by)\\s+", RegexOption.IGNORE_CASE)
+
+        /** Words that never make a useful search on their own. */
+        val FILLER = setOf("the", "a", "an", "of", "in", "on", "by", "and", "to", "it", "be", "is", "me", "you", "i", "my", "la", "le", "de")
+    }
 }
 
 /** One file a source listed, in the common format every connector returns. [rank] = position in the site's listing. */
@@ -42,6 +81,12 @@ interface NotesConnector {
     val robotsProbeUrls: List<String>
 
     suspend fun search(query: NotesQuery, fetch: Fetcher): List<NotesCandidate>
+
+    /**
+     * True when [search] already tries every [NotesQuery.variants] itself (a local catalogue); otherwise the engine
+     * calls [search] once per variant until one finds a good match.
+     */
+    val handlesVariants: Boolean get() = false
 
     suspend fun download(candidate: NotesCandidate, fetch: Fetcher): Downloaded
 

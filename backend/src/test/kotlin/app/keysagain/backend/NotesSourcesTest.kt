@@ -10,6 +10,7 @@ import app.keysagain.backend.notes.USER_AGENT
 import app.keysagain.backend.notes.sources.BitMidiConnector
 import app.keysagain.backend.notes.sources.FreeMidiConnector
 import app.keysagain.backend.notes.sources.MidiWorldConnector
+import app.keysagain.backend.notes.sources.Midis101Connector
 import app.keysagain.backend.notes.sources.MutopiaConnector
 import app.keysagain.backend.notes.sources.VgMusicConnector
 import app.keysagain.model.NotesSource
@@ -109,6 +110,9 @@ class NotesSourcesTest {
         assertEquals("https://freemidi.org/getter-2477", c[0].fileUrl)
         assertEquals("https://freemidi.org/download3-2477-clocks-coldplay", c[0].pageUrl)
         assertEquals("https://freemidi.org/getter-2477", FreeMidiConnector.parseGetter(fixture("freemidi_detail.html")))
+        // Seen live: some titles are stored double-encoded.
+        assertEquals("Get Back (Let It Be Naked… Ver.)", FreeMidiConnector.demojibake("Get Back (Let It Be Nakedâ€¦ Ver.)"))
+        assertEquals("Für Elise", FreeMidiConnector.demojibake("Für Elise"))
     }
 
     @Test
@@ -148,9 +152,23 @@ class NotesSourcesTest {
     }
 
     @Test
+    fun `midis101 search page`() {
+        val c = Midis101Connector.parseSearch(fixture("midis101_search.html"))
+        assertEquals(22, c.size)
+        assertEquals("Beatlesletitbe", c[0].title)
+        assertEquals("https://midis101.com/download/63818-beatlesletitbe", c[0].fileUrl)
+        assertEquals("https://midis101.com/free-midi/63818-beatlesletitbe", c[0].pageUrl)
+        val single = c.single { it.fileUrl.endsWith("/29919-letitbe-beatles") }
+        assertEquals("letitbe beatles", single.fileName)
+        assertTrue(c.all { it.source == NotesSource.MIDIS101 && it.artist == null })
+        assertTrue(Midis101Connector.parseSearch(fixture("midis101_search_empty.html")).isEmpty())
+        assertEquals("let%20it%20be", Midis101Connector.pathSegment(" let it be "))
+    }
+
+    @Test
     fun `a changed layout is an error, not an empty result`() {
         val junk = "<html><body><p>We moved!</p></body></html>"
-        for (parse in listOf<(String) -> Any>({ BitMidiConnector.parseSearch(it) }, { FreeMidiConnector.parseSearch(it) }, { MidiWorldConnector.parseSearch(it) }, { MutopiaConnector.parseSearch(it) })) {
+        for (parse in listOf<(String) -> Any>({ BitMidiConnector.parseSearch(it) }, { FreeMidiConnector.parseSearch(it) }, { MidiWorldConnector.parseSearch(it) }, { MutopiaConnector.parseSearch(it) }, { Midis101Connector.parseSearch(it) })) {
             try {
                 parse(junk); throw AssertionError("expected a SourceException")
             } catch (_: SourceException) {
@@ -163,6 +181,33 @@ class NotesSourcesTest {
     fun `search text drops remaster suffixes`() {
         assertEquals("Clocks", NotesQuery("Clocks - Remastered 2008").cleanTitle)
         assertEquals("Clocks Coldplay", NotesQuery("Clocks (Live)", "Coldplay, Rihanna").titleAndArtist)
+        // The sites match literally: no apostrophes or accents (seen live on FreeMidi, MidiWorld and Mutopia).
+        assertEquals("Dont Stop Believin", NotesQuery("Don't Stop Believin'").cleanTitle)
+        assertEquals("Fur Elise", NotesQuery("Für Elise").cleanTitle)
+        assertEquals("Zeldas Lullaby", NotesQuery("Zelda’s Lullaby").cleanTitle)
+    }
+
+    @Test
+    fun `fallback queries for free text, title plus artist and accents`() {
+        // Free text with the artist at the end or the start: drop words from either side.
+        assertEquals(
+            listOf("let it be beatles", "let it be", "it be beatles", "let it", "be beatles"),
+            NotesQuery("let it be beatles").variants().map { it.title },
+        )
+        assertEquals(
+            listOf("ed sheeran shape of you", "ed sheeran shape of", "sheeran shape of you", "ed sheeran shape", "shape of you"),
+            NotesQuery("ed sheeran shape of you").variants().map { it.title },
+        )
+        // An explicit separator splits first.
+        assertEquals(listOf("Queen - Bohemian Rhapsody", "Queen", "Bohemian Rhapsody"), NotesQuery("Queen - Bohemian Rhapsody").variants().map { it.title }.take(3))
+        assertEquals("Queen Bohemian Rhapsody", NotesQuery("Queen - Bohemian Rhapsody").variants().first().cleanTitle)
+        // One word: nothing to drop.
+        assertEquals(listOf("hallelujah"), NotesQuery("hallelujah").variants().map { it.title })
+        // Title + artist: the title, then the artist alone (composer search on Mutopia); the accent stem as well.
+        assertEquals(listOf("Gymnopedie No. 1", "Gymnop", "Erik Satie"), NotesQuery("Gymnopédie No. 1", "Erik Satie").variants().map { it.cleanTitle })
+        assertEquals(listOf("Clocks", "Coldplay"), NotesQuery("Clocks - Remastered 2009", "Coldplay").variants().map { it.cleanTitle })
+        // Filler-only fallbacks ("of me", "me") are never sent.
+        assertEquals(listOf("all of me", "all of", "all"), NotesQuery("all of me").variants().map { it.title })
     }
 
     // ---------- Real connectors through the polite fetcher, against a fake web ----------
@@ -197,6 +242,7 @@ class NotesSourcesTest {
                 u.host == "www.midiworld.com" && u.encodedPath.startsWith("/download/") -> respond(midi, HttpStatusCode.OK)
                 u.host == "www.mutopiaproject.org" -> respond(fixture("mutopia_search_empty.html"), HttpStatusCode.OK, text)
                 u.host == "www.vgmusic.com" -> respond(fixture("vgmusic_switch.html"), HttpStatusCode.OK, text)
+                u.host == "midis101.com" && u.encodedPath.startsWith("/search/") -> respond(fixture("midis101_search_empty.html"), HttpStatusCode.OK, text)
                 else -> respond("not found", HttpStatusCode.NotFound)
             }
         }
@@ -212,6 +258,11 @@ class NotesSourcesTest {
         // Mutopia found nothing; VGMusic's catalogue has no Clocks. Neither is an error.
         assertNull(outcome.sourceErrors[NotesSource.MUTOPIA])
         assertNull(outcome.sourceErrors[NotesSource.VGMUSIC])
+        assertNull(outcome.sourceErrors[NotesSource.MIDIS101])
+        // Mutopia found nothing for the title, so it tried the artist alone; FreeMidi found Clocks at once.
+        assertEquals(2, requests.count { it.startsWith("www.mutopiaproject.org/cgibin") })
+        assertEquals(1, requests.count { it == "freemidi.org/search" })
+        assertTrue(requests.contains("midis101.com/search/Clocks"))
         // robots.txt is read once per site.
         assertEquals(1, requests.count { it == "freemidi.org/robots.txt" })
 
@@ -237,11 +288,15 @@ class NotesSourcesTest {
         }
         val found = runBlocking { c.search(NotesQuery("Green Hill Zone"), fetch) }
         assertEquals(1, fetches)
-        assertEquals("Sonic Mania - Green Hill Zone: Act 2", found.first().title)
+        // Song as the title, game in the artist slot.
+        assertEquals("Green Hill Zone: Act 2", found.first().title)
+        assertEquals("Sonic Mania", found.first().artist)
         assertEquals(1, c.missingPages())
         runBlocking { c.warmUp(fetch) }
         assertEquals(0, c.missingPages())
         runBlocking { c.search(NotesQuery("Green Hill Zone"), fetch) }
         assertEquals(2, fetches)
+        // Free text naming the game too still finds it (local search tries every fallback query).
+        assertEquals("Green Hill Zone: Act 2", runBlocking { c.search(NotesQuery("sonic mania green hill zone act 2"), fetch) }.first().title)
     }
 }

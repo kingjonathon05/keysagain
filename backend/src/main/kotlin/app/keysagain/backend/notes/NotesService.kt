@@ -4,6 +4,7 @@ import app.keysagain.backend.Db
 import app.keysagain.backend.notes.sources.BitMidiConnector
 import app.keysagain.backend.notes.sources.FreeMidiConnector
 import app.keysagain.backend.notes.sources.MidiWorldConnector
+import app.keysagain.backend.notes.sources.Midis101Connector
 import app.keysagain.backend.notes.sources.MutopiaConnector
 import app.keysagain.backend.notes.sources.VgMusicConnector
 import app.keysagain.backend.sync.RecordStore
@@ -39,7 +40,7 @@ class NotesService(
     val robots = RobotsCache(db, limiter, raw, clock)
     val fetcher: Fetcher = PoliteFetcher(raw, limiter, robots)
     val connectors: List<NotesConnector> = connectors ?: listOf(
-        BitMidiConnector(), FreeMidiConnector(), MidiWorldConnector(), VgMusicConnector(store), MutopiaConnector(),
+        BitMidiConnector(), FreeMidiConnector(), MidiWorldConnector(), VgMusicConnector(store), MutopiaConnector(), Midis101Connector(),
     )
     val engine = NotesSearchEngine(this.connectors, fetcher, store, clock)
     val picked = PickedStore(records, clock)

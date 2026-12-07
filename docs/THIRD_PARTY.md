@@ -46,8 +46,12 @@ Notes:
 | --- | --- | --- | --- |
 | [jsoup](https://jsoup.org) `org.jsoup:jsoup:1.21.2` | Lenient HTML parser for the source connectors | MIT | Maven Central |
 
-The connectors read public search pages of BitMidi, FreeMidi, MidiWorld, VGMusic and the Mutopia Project (no APIs
-exist); see docs/BACKEND_API.md › Find Notes. Downloaded MIDI files are third-party works cached for the owner's
+The connectors read public search pages of BitMidi, FreeMidi, MidiWorld, VGMusic, the Mutopia Project and Midis101 (no
+APIs exist); see docs/BACKEND_API.md › Find Notes. Midis101 (midis101.com, added 2026-12-07) was checked before it was
+added: its robots.txt only disallows `/wp-admin/` and `/admin/`, and the site publishes no terms that restrict automated
+access; it can be switched off like every source (`PUT /api/notes/sources`). Sites whose robots.txt forbids the
+requests a connector needs (BitMidi's `/uploads/`, MidiShow's downloads) are not used for downloads; mididb.com only
+offers short demo files and was not added. Downloaded MIDI files are third-party works cached for the owner's
 personal practice only and are never committed or re-published. The HTML fixtures in `backend/src/test/resources/notes/`
 are trimmed copies of those sites' search pages (structure only), kept for parser tests. Mutopia pieces carry their own
 licences (public domain or Creative Commons), shown in `NotesSearchResult.licence`.

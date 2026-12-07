@@ -19,6 +19,8 @@ enum class NotesSource(val label: String, val automatic: Boolean) {
     MUSESCORE("MuseScore", false),
     USER_IMPORT("Imported", false),
     AUDIO_TRANSCRIPTION("From audio", false),
+    /** midis101.com: large free pop/rock MIDI collection, searched automatically. (Addition.) */
+    MIDIS101("Midis101", true),
 }
 
 @Serializable

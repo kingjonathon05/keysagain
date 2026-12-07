@@ -174,13 +174,14 @@ in `core/model/.../remote/FindNotesApi.kt` and `core/model/.../FindNotes.kt`; an
 > are for the owner's personal practice only: they are cached on the Mac and sent only to the paired phone, never
 > re-published. MuseScore is link-out only.
 
-| Source | How it is read (layout checked 2026-12-06) |
+| Source | How it is read (layout checked 2026-12-07) |
 | --- | --- |
 | BitMidi | `bitmidi.com/search?q=title artist` → result links + the page's embedded `initStore` JSON (`downloadUrl` = `/uploads/<id>.mid`). **Its robots.txt disallows `/uploads/` for every agent, so downloads are refused and BitMidi reports `robots.txt doesn't allow downloading files from BitMidi`.** |
-| FreeMidi | `freemidi.org/search?q=title` → song cards (title + artist). The file is `getter-<id>`, served only with the song page's session cookie and the page as Referer, so the connector loads the song page first. |
+| FreeMidi | `freemidi.org/search?q=title` (literal title match: `Don't` finds nothing, `Dont` does) → song cards (title + artist). The file is `getter-<id>`, served only with the song page's session cookie and the page as Referer, so the connector loads the song page first. |
 | MidiWorld | `www.midiworld.com/search/?q=title` → `Title (Artist) - download` list; `/download/<id>` is the file. |
-| VGMusic | No search page: one listing per console (`/music/console/<maker>/<system>/`) is kept as a 30-day catalogue and searched locally. A search fetches at most 4 missing pages; the background job fills the rest one page every 30 minutes. |
-| Mutopia | `www.mutopiaproject.org/cgibin/make-table.cgi?searchingfor=title` → one table per piece with the `.mid`, A4 PDF (`sheetMusicUrl`), licence and `piece-info.cgi` page. |
+| VGMusic | No search page: one listing per console (`/music/console/<maker>/<system>/`) is kept as a 30-day catalogue and searched locally (every fallback query, song name alone and game + song). A search fetches at most 4 missing pages; the background job fills the rest one page every 30 minutes. Candidates carry the song as `title` and the game as `artist`. |
+| Mutopia | `www.mutopiaproject.org/cgibin/make-table.cgi?searchingfor=title` → one table per piece with the `.mid`, A4 PDF (`sheetMusicUrl`), licence and `piece-info.cgi` page. Not accent-insensitive (`Für Elise` and `Gymnopedie` find nothing, `Fur Elise` and `Gymnop` do); composers match too. |
+| Midis101 | `midis101.com/search/<words>` (path segment; words matched separately, so title + artist works) → `table td a[href=/free-midi/<id>-<slug>]` with the uploader's file name (often glued: `Beatlesletitbe`); `/download/<id>-<slug>` is the file. robots.txt only disallows `/wp-admin/` and `/admin/`. |
 | MuseScore | Link-out only: `Done.museScoreSearchUrl` = `https://musescore.com/sheetmusic?text=<query>`. |
 
 **Politeness.** Every request carries `User-Agent: KeysAgainPersonal/0.1 (+personal practice app)`, goes through a
@@ -195,8 +196,18 @@ and is checked against the site's robots.txt (fetched at most daily per site and
 flushed as each source answers. `q` is required (≤200 chars); `sources` defaults to every source; `low`/`high` are the
 keyboard range (MIDI notes); `difficulty` filters on the estimate.
 
-Per source, in parallel: listing (cached 30 days per normalised `q|artist`) → the 8 best candidates by listing text
-(title/artist score) → download (cached 30 days, content-addressed) → quality checks → score → filters → merge.
+Per source, in parallel: listing (cached 30 days per normalised `q|artist` and search-strategy version) → the 8 best
+candidates by listing text (title/artist score; entries under 16 of the 40 title points are never downloaded) → download
+(cached 30 days, content-addressed) → quality checks → score → filters → merge.
+
+**Listing and fallback queries.** The sites match the search text literally, so the text sent is the title with
+brackets, "feat." and " - Remastered…" removed, accents folded and apostrophes/quotes dropped (`Don't Stop Believin'` →
+`Dont Stop Believin`, `Für Elise` → `Fur Elise`). When that listing holds no entry worth 30+ title points, the source is
+asked again with fallback queries (`NotesQuery.variants()`, at most 5 requests per source, each through the polite
+queue), and the listings are merged: for free text without `artist` ("let it be beatles", "ed sheeran shape of you"),
+the two sides of an explicit `Title - Artist` / `Title by Artist`, then the text with one or two words dropped from the
+end or the start; for title + artist, the artist alone (Mutopia composers, MidiWorld artists); an accented word also
+gives its stem before the accent (`Gymnopédie` → `Gymnop`). Fallbacks made only of filler words ("of me") are skipped.
 
 - `result`: a `NotesSearchResult` that passed the checks: valid MIDI; at least 30 s of sounding non-drum notes; the
   chosen piano part fits `low..high` as is or moved by whole octaves (`transposeOctaves`; up to 2 % of notes may stay out).
@@ -209,10 +220,13 @@ Per source, in parallel: listing (cached 30 days per normalised `q|artist`) → 
 
 Match score (`MatchBreakdown`, 0–100): title 40 (normalised: lower case, accents, brackets, "feat.", " - Remastered…",
 "(Live)", punctuation and "the" removed; token coverage² + precision + Jaro-Winkler/Levenshtein), artist 20 (listing's
-artist field, or the artist's words in the title / file name), length 15 (full within 10 % of the Spotify length, 0 at
+artist field, or the artist's words in the title / file name; glued file-name words such as `beatlesletitbe` are split
+into the query's words), length 15 (full within 10 % of the Spotify length, 0 at
 60 % off), piano-friendly 15 (piano part for both hands 15, one hand 12, melody + chords 10, melody 6), source weight
 0–10. **Unknown parts are imputed, not punished:** with no length the length part scores the same share of 15 as the
-other parts score of 85; with no artist the artist part scores the title's share of 20. Difficulty (EASY/MEDIUM/HARD)
+other parts score of 85; with no artist the artist part scores the title's share of 20. **Free text naming the
+artist** ("let it be beatles"): when a listing's artist makes up the start or end of `q`, the rest is scored as the title
+and those words as the artist, if that scores higher. Difficulty (EASY/MEDIUM/HARD)
 comes from the chosen piano part: onsets per second, notes per chord, each hand's span and the overall range.
 
 `GET /api/notes/file/{resultId}` → the MIDI bytes (`audio/midi`) from the cache (re-downloaded politely if the
@@ -220,9 +234,9 @@ cached copy expired; `502 upstream_error` if the site fails). Unknown id → 404
 
 ### Sources
 
-`GET /api/notes/sources` → `List<NotesSourceStatus>` for the five automatic sources (re-reads robots.txt when a day
+`GET /api/notes/sources` → `List<NotesSourceStatus>` for the six automatic sources (re-reads robots.txt when a day
 old). `robotsAllowed` = robots.txt allows the search page *and* the file downloads. Default weights: Mutopia 10,
-BitMidi 9, FreeMidi 8, MidiWorld 8, VGMusic 7.
+BitMidi 9, FreeMidi 8, MidiWorld 8, VGMusic 7, Midis101 7.
 `PUT /api/notes/sources` `[{"source":"BITMIDI","enabled":false,"weight":5}]` → the new list. MuseScore can't be enabled (400).
 
 ### Library files

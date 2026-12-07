@@ -92,6 +92,62 @@ class MatchScorerTest {
     }
 
     @Test
+    fun `free text naming the artist scores like title plus artist`() {
+        // "let it be beatles" typed in the search box, the listing has title and artist apart.
+        val endsWithArtist = MatchScorer.textScore("let it be beatles", null, "Let it Be Beatles", "Beatles", null)
+        assertEquals(60, endsWithArtist.total)
+        val startsWithArtist = MatchScorer.textScore("ed sheeran shape of you", null, "Shape of You Ed Sheeran", "Ed Sheeran", null)
+        assertEquals(60, startsWithArtist.total)
+        // Composer initials on Mutopia: still a clear match.
+        val mutopia = MatchScorer.textScore("fur elise beethoven", null, "Für Elise (for Piano) L. V. Beethoven", "L. V. Beethoven", null)
+        assertTrue("$mutopia", mutopia.total >= 48)
+        // The same title by someone else stays well below.
+        val other = MatchScorer.textScore("let it be beatles", null, "Let It Be Me Everly Brothers", "Everly Brothers", null)
+        assertTrue("$other", other.total < endsWithArtist.total - 15)
+        assertEquals("let it be" to "beatles", TextMatch.splitTitleArtist("Let It Be Beatles", "The Beatles"))
+        assertEquals("shape of you" to "ed sheeran", TextMatch.splitTitleArtist("Ed Sheeran - Shape of You", "Ed Sheeran"))
+        assertEquals(null, TextMatch.splitTitleArtist("Clocks", "Coldplay"))
+        // Short words never count as artist words ("all of me" by "Me First").
+        assertEquals(null, TextMatch.splitTitleArtist("all of me", "Me First"))
+    }
+
+    @Test
+    fun `glued file names are split into the query's words`() {
+        assertEquals(listOf("let", "it", "be"), TextMatch.unglue("letitbe", setOf("let", "it", "be", "beatles")))
+        assertEquals(listOf("beatles", "let", "it", "be"), TextMatch.unglue("beatlesletitbe", setOf("let", "it", "be", "beatles")))
+        assertEquals(listOf("let", "it", "be", "2"), TextMatch.unglue("letitbe2", setOf("let", "it", "be")))
+        assertEquals(listOf("getback"), TextMatch.unglue("getback", setOf("let", "it", "be")))
+        // midis101-style names: "Beatlesletitbe", "Beatles Letitbe".
+        val glued = MatchScorer.textScore("Let It Be", "The Beatles", "Beatlesletitbe", null, "beatlesletitbe")
+        assertEquals(40, glued.title)
+        assertTrue("$glued", glued.artist >= 17)
+        val freeGlued = MatchScorer.textScore("let it be beatles", null, "Beatles Letitbe", null, "beatles letitbe")
+        assertTrue("$freeGlued", freeGlued.total >= 48)
+        val album = MatchScorer.textScore("Let It Be", "The Beatles", "Beatles Letitbe Acrosstheuniverse", null, null)
+        assertTrue("$album", album.title < glued.title)
+    }
+
+    @Test
+    fun `a game's name doesn't make a different song match`() {
+        // Seen live on VGMusic: "Clocks" matched "Clock Tower - Don't Cry, Jennifer" with 39 of 40 title points.
+        val b = MatchScorer.textScore("Clocks", "Coldplay", "Don't Cry, Jennifer Clock Tower", "Clock Tower", null)
+        assertTrue("$b", b.title < 16)
+        val zelda = MatchScorer.textScore("zeldas lullaby", null, "Zelda's Lullaby The Legend of Zelda: Ocarina of Time", "The Legend of Zelda: Ocarina of Time", null)
+        assertEquals(60, zelda.total)
+    }
+
+    @Test
+    fun `search box text`() {
+        assertEquals("Dont Stop Believin", TextMatch.siteQuery("Don't Stop Believin'"))
+        assertEquals("Fur Elise", TextMatch.siteQuery("Für Elise"))
+        assertEquals("Gymnopedie No. 1", TextMatch.siteQuery("Gymnopédie No. 1"))
+        assertEquals("Queen Bohemian Rhapsody", TextMatch.siteQuery("Queen - Bohemian Rhapsody"))
+        assertEquals("Clocks", TextMatch.siteQuery("Clocks - Remastered 2008"))
+        assertEquals("Rock & Roll", TextMatch.siteQuery("Rock & Roll!"))
+        assertEquals("Spider-Man", TextMatch.siteQuery("Spider-Man"))
+    }
+
+    @Test
     fun `jaro winkler and levenshtein`() {
         assertEquals(0.961, TextMatch.jaroWinkler("martha", "marhta"), 0.001)
         assertEquals(3, TextMatch.levenshtein("kitten", "sitting"))

@@ -16,6 +16,9 @@ object TextMatch {
     private val NON_ALNUM = Regex("[^a-z0-9 ]+")
     private val SPACES = Regex("\\s+")
     private val STOP = setOf("the")
+    private val APOSTROPHES = Regex("['’‘`´]")
+    private val SITE_PUNCT = Regex("[\"“”«»!?¡¿,;:*/\\\\|]+")
+    private val DASH = Regex("(^|\\s)[-–—]+(\\s|$)")
 
     /** Tokens that say nothing about which song a file is. */
     private val NOISE = setOf("mid", "midi", "kar", "karaoke", "version", "ver", "v1", "v2", "v3", "v4", "v5", "file", "remastered", "remaster")
@@ -43,6 +46,19 @@ object TextMatch {
         return SPACES.replace(t, " ").trim().ifEmpty { s.trim() }
     }
 
+    /**
+     * Text for a site's search box: [searchText] with accents folded and apostrophes / quotes / stray punctuation
+     * dropped. The sites match literally, so "Don't Stop Believin'" finds nothing on FreeMidi while "Dont Stop Believin"
+     * does, and Mutopia finds "Fur Elise" but not "Für Elise". (Addition.)
+     */
+    fun siteQuery(s: String): String {
+        var t = MARKS.replace(Normalizer.normalize(searchText(s), Normalizer.Form.NFD), "")
+        t = APOSTROPHES.replace(t, "")
+        t = SITE_PUNCT.replace(t, " ")
+        t = DASH.replace(t, " ")
+        return SPACES.replace(t, " ").trim()
+    }
+
     fun normalizeArtist(s: String): String {
         val t = NON_ALNUM.replace(fold(s).replace("&", " and ").replace("'", "").replace("’", ""), " ")
         return SPACES.split(t.trim()).filter { it.isNotEmpty() && it !in STOP }.joinToString(" ")
@@ -66,7 +82,8 @@ object TextMatch {
         val q = tokens(normalizeTitle(query))
         if (q.isEmpty()) return 0.0
         val drop = queryArtistTokens + (candidateArtist?.let { tokens(normalizeArtist(it)) }.orEmpty())
-        val c = tokens(normalizeTitle(candidate)).filter { t ->
+        val vocab = q.toSet() + drop
+        val c = tokens(normalizeTitle(candidate)).flatMap { t -> if (t in vocab) listOf(t) else unglue(t, vocab) }.filter { t ->
             t in q || (t !in drop && t !in NOISE && !(t.all(Char::isDigit) && t.length <= 2))
         }
         if (c.isEmpty()) return 0.0
@@ -78,6 +95,58 @@ object TextMatch {
         val seq = 0.5 * jaroWinkler(qs, cs) + 0.5 * levenshteinRatio(qs, cs)
         // Coverage is squared: a query word missing from the candidate ("Minuet in G" vs "Minuet in A minor") costs a lot.
         return (0.55 * coverage * coverage + 0.15 * precision + 0.30 * seq).coerceIn(0.0, 1.0)
+    }
+
+    /**
+     * Splits a glued file-name word ("letitbe", "beatlesletitbe") into words of [vocab] when it is made of nothing else
+     * (at least two of them); otherwise returns it unchanged. (Addition.)
+     */
+    fun unglue(word: String, vocab: Set<String>): List<String> {
+        if (word.length < 4) return listOf(word)
+        // "letitbe2": split the letters, keep the trailing number as its own (ignorable) word.
+        val digits = word.takeLastWhile(Char::isDigit)
+        if (digits.isNotEmpty() && digits.length < word.length) {
+            val head = unglue(word.dropLast(digits.length), vocab)
+            return if (head.size >= 2) head + digits else listOf(word)
+        }
+        val words = vocab.filter { it.isNotEmpty() && it.length <= word.length }
+        // best[i] = fewest vocabulary words spelling word[0, i).
+        val best = arrayOfNulls<List<String>>(word.length + 1)
+        best[0] = emptyList()
+        for (i in 0 until word.length) {
+            val prev = best[i] ?: continue
+            for (w in words) {
+                if (word.startsWith(w, i)) {
+                    val cur = best[i + w.length]
+                    if (cur == null || prev.size + 1 < cur.size) best[i + w.length] = prev + w
+                }
+            }
+        }
+        val split = best[word.length]
+        return if (split != null && split.size >= 2) split else listOf(word)
+    }
+
+    /**
+     * A free-text query that names the artist too ("let it be beatles", "ed sheeran shape of you"): when the
+     * [candidateArtist]'s words make up the start or the end of the query, returns (title part, artist part). The artist
+     * words must include one of 3+ letters, and at least one title word must remain. (Addition.)
+     */
+    fun splitTitleArtist(query: String, candidateArtist: String?): Pair<String, String>? {
+        if (candidateArtist.isNullOrBlank()) return null
+        val q = tokens(normalizeTitle(query))
+        if (q.size < 2) return null
+        val at = artistTokens(candidateArtist)
+        if (at.none { it.length >= 3 }) return null
+        fun isArtist(t: String) = at.any { tokenMatch(t, it) }
+        // A run of artist words needs one real (3+ letter) word: "me" alone isn't "Me First".
+        fun run(words: List<String>) = words.size.takeIf { n -> n > 0 && words.any { it.length >= 3 } } ?: 0
+        val lead = run(q.takeWhile(::isArtist)).coerceAtMost(q.size - 1)
+        val trail = run(q.takeLastWhile(::isArtist)).coerceAtMost(q.size - 1)
+        return when {
+            lead == 0 && trail == 0 -> null
+            trail >= lead -> q.dropLast(trail).joinToString(" ") to q.takeLast(trail).joinToString(" ")
+            else -> q.drop(lead).joinToString(" ") to q.take(lead).joinToString(" ")
+        }
     }
 
     /**

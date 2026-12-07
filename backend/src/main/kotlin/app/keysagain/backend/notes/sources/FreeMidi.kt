@@ -53,8 +53,8 @@ class FreeMidiConnector(private val base: String = "https://freemidi.org") : Not
                 val m = DETAIL.find(link.attr("href")) ?: continue
                 val id = m.groupValues[1]
                 if (!seen.add(id)) continue
-                val title = link.attr("title").ifBlank { link.text() }.trim()
-                val artist = card.selectFirst(".card-text a[href*=artist-]")?.text()?.trim()?.takeIf { it.isNotEmpty() }
+                val title = demojibake(link.attr("title").ifBlank { link.text() }.trim())
+                val artist = card.selectFirst(".card-text a[href*=artist-]")?.text()?.trim()?.takeIf { it.isNotEmpty() }?.let(::demojibake)
                 out += NotesCandidate(
                     source = NotesSource.FREEMIDI,
                     title = title,
@@ -69,6 +69,21 @@ class FreeMidiConnector(private val base: String = "https://freemidi.org") : Not
             }
             return out
         }
+
+        /**
+         * Some FreeMidi titles are stored double-encoded (UTF-8 read as Windows-1252, "Nakedâ€¦"); undo that when the
+         * text looks like it and the repair is clean.
+         */
+        fun demojibake(s: String): String {
+            if (!MOJIBAKE.containsMatchIn(s)) return s
+            val cp1252 = charset("windows-1252")
+            val bytes = s.toByteArray(cp1252)
+            if (String(bytes, cp1252) != s) return s
+            val fixed = String(bytes, Charsets.UTF_8)
+            return if ('�' in fixed || fixed.length >= s.length) s else fixed
+        }
+
+        private val MOJIBAKE = Regex("[ÃÂâ][\u0080-¿‘-›€]")
 
         fun parseGetter(html: String, base: String = "https://freemidi.org"): String? {
             val a = Jsoup.parse(html, "$base/").selectFirst("a#downloadmidi[href], a[href^=getter-], a[href^=/getter-]") ?: return null

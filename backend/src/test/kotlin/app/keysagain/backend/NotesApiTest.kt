@@ -160,7 +160,7 @@ class NotesApiTest {
             }
             assertEquals(HttpStatusCode.OK, put.status)
             val statuses = McpJson.decodeFromString(ListSerializer(NotesSourceStatus.serializer()), getAuthed("/api/notes/sources", dev.deviceToken).bodyAsText())
-            assertEquals(5, statuses.size)
+            assertEquals(6, statuses.size)
             val bit = statuses.single { it.source == NotesSource.BITMIDI }
             assertFalse(bit.enabled); assertEquals(3, bit.weight)
             // Sources with a connector here read their (allow-all) robots.txt; the others have no connector in this test.

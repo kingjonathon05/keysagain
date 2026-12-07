@@ -14,7 +14,7 @@ The search runs on the backend on your Mac Studio, so the phone only shows resul
 
 ## Where files come from
 
-Five free sources are searched automatically; MuseScore is link-out only. None of the free sites has an official API, so the backend reads their public search pages, which can break when a site changes its layout.
+Six free sources are searched automatically (BitMidi is off by default because its robots.txt blocks its files); MuseScore is link-out only. None of the free sites has an official API, so the backend reads their public search pages, which can break when a site changes its layout.
 
 | Source | What it has | How the app uses it |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ Five free sources are searched automatically; MuseScore is link-out only. None o
 | [MidiWorld](https://www.midiworld.com) | General MIDI library, free | Automatic search and download |
 | [VGMusic](https://www.vgmusic.com) | Video game music, free | Automatic search and download |
 | [Mutopia Project](https://www.mutopiaproject.org) | About 1,700 freely licensed classical pieces, MIDI plus sheet music | Automatic search; preferred for classical |
+| [Midis101](https://midis101.com) | Large free collection of user-uploaded MIDI files, mostly pop and rock | Automatic search and download (added Dec 7, 2026) |
 | [MuseScore](https://musescore.com) | Best piano arrangements | Opens the search page; you download yourself (needs an account and often a paid Pro plan) |
 | Your own audio file | Any recording you own | Fallback: the app transcribes it into notes |
 

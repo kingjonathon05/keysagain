@@ -182,6 +182,7 @@ class NotesStore(private val db: Db, dataDir: Path, private val clock: () -> Lon
         val AUTOMATIC = NotesSource.entries.filter { it.automatic }
         val DEFAULT_WEIGHTS = mapOf(
             NotesSource.MUTOPIA to 10, NotesSource.BITMIDI to 9, NotesSource.FREEMIDI to 8, NotesSource.MIDIWORLD to 8, NotesSource.VGMUSIC to 7,
+            NotesSource.MIDIS101 to 7,
         )
         private val HASH = Regex("[0-9a-f]{64}")
 

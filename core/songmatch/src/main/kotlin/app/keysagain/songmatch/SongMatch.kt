@@ -138,6 +138,16 @@ object MatchScorer {
 
     /** Title (0..40) and artist (0..20) parts only: used to rank listings before downloading anything. (Addition.) */
     fun textScore(queryTitle: String, queryArtist: String?, candidateTitle: String, candidateArtist: String?, candidateFileName: String?): TextScore {
+        val plain = textScoreOf(queryTitle, queryArtist, candidateTitle, candidateArtist, candidateFileName)
+        if (!queryArtist.isNullOrBlank()) return plain
+        // Free text that names the artist as well ("let it be beatles"): score it as title + artist when the
+        // candidate's artist makes up the start or end of the query.
+        val split = TextMatch.splitTitleArtist(queryTitle, candidateArtist) ?: return plain
+        val asPair = textScoreOf(split.first, split.second, candidateTitle, candidateArtist, candidateFileName)
+        return if (asPair.total > plain.total) asPair else plain
+    }
+
+    private fun textScoreOf(queryTitle: String, queryArtist: String?, candidateTitle: String, candidateArtist: String?, candidateFileName: String?): TextScore {
         val artistTokens = queryArtist?.let { TextMatch.artistTokens(it) }.orEmpty()
         val titleSim = maxOf(
             TextMatch.titleSimilarity(queryTitle, candidateTitle, artistTokens, candidateArtist),
