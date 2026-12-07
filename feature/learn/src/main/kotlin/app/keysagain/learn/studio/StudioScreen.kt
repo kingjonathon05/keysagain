@@ -25,7 +25,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import app.keysagain.learn.practice.TickClock
 import androidx.compose.material.icons.filled.FrontHand
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
@@ -103,7 +114,8 @@ fun StudioRoute(nav: AppNavigator, vm: StudioViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
     val held by vm.heldNotes.collectAsStateWithLifecycle()
-    StudioScreen(state, live, held, vm, onBack = nav::back, openLibrary = { nav.go(Routes.LIBRARY) })
+    val sounding by vm.listenSounding.collectAsStateWithLifecycle()
+    StudioScreen(state, live, if (state.listen != null) sounding else held, vm, onBack = nav::back, openLibrary = { nav.go(Routes.LIBRARY) })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,7 +127,20 @@ fun StudioScreen(state: StudioState, live: LiveState, held: Set<Int>, vm: Studio
     val cast = rememberPresentationHelper()
     val castDisplays by (cast?.displays ?: remember { MutableStateFlow(emptyList<PresentationDisplay>()) }).collectAsState()
     val castingOn by (cast?.showingOn ?: remember { MutableStateFlow<Int?>(null) }).collectAsState()
+    // System back while listening returns to the ready state rather than leaving the studio.
+    BackHandler(enabled = state.listen != null) { vm.stopListening() }
     OnKeyNav { k ->
+        if (state.listen != null) {
+            // Highest C: play/pause, lowest C: stop listening, C#/B: next/previous bar.
+            when (k) {
+                KeyNav.Confirm -> vm.toggleListen()
+                KeyNav.Back -> vm.stopListening()
+                KeyNav.Next -> vm.seekListenBars(1)
+                KeyNav.Previous -> vm.seekListenBars(-1)
+                else -> Unit
+            }
+            return@OnKeyNav
+        }
         if (state.playback != null) {
             when (k) { KeyNav.Confirm -> vm.togglePlaybackAudio(); KeyNav.Back -> vm.closePlayback(); else -> Unit }
             return@OnKeyNav
@@ -133,7 +158,7 @@ fun StudioScreen(state: StudioState, live: LiveState, held: Set<Int>, vm: Studio
     }
     LearnScreen(
         title = state.title, onBack = onBack,
-        keyBackEnabled = !running && state.playback == null,
+        keyBackEnabled = !running && state.playback == null && state.listen == null,
         subtitle = state.lessonId?.let { "Lesson" } ?: if (state.fallbackScoring) "Basic scoring" else null,
         actions = {
             if (state.score != null && state.playback == null) {
@@ -182,10 +207,12 @@ private fun PracticePane(state: StudioState, score: Score, live: LiveState, held
     val running = live.phase == Phase.COUNT_IN || live.phase == Phase.PLAYING
     val loopStart = set.loopA?.let { score.measures.getOrNull(it)?.startTick }
     val loopEnd = set.loopB?.let { b -> score.measures.getOrNull(b)?.let { it.startTick + it.lengthTicks } }
-    val display = remember(score, set.hands, live.results, live.nextExpected, held, set.showFingering, loopStart, loopEnd) {
-        NoteDisplayState(score, set.hands, live.results, live.nextExpected, held, set.showFingering, loopStart, loopEnd)
+    val listening = state.listen != null
+    val display = remember(score, set.hands, live.results, live.nextExpected, held, set.showFingering, loopStart, loopEnd, listening) {
+        if (listening) NoteDisplayState(score, set.hands, emptyMap(), emptySet(), held, set.showFingering, loopStart, loopEnd)
+        else NoteDisplayState(score, set.hands, live.results, live.nextExpected, held, set.showFingering, loopStart, loopEnd)
     }
-    val position = remember(vm) { vm.controller::positionTick }
+    val position: () -> Long = remember(vm, listening) { if (listening) vm::listenPositionTick else vm.controller::positionTick }
     val beat = remember(vm) { vm.controller::beatPosition }
     val countIn = remember(vm) { vm.controller::countInBeatsLeft }
     val beatsPerBar = score.measures.firstOrNull()?.timeSignature?.numerator ?: 4
@@ -195,16 +222,20 @@ private fun PracticePane(state: StudioState, score: Score, live: LiveState, held
                 StudioView.FALLING -> FallingNotesView(display, position, state.lowestNote, state.highestNote, Modifier.fillMaxSize())
                 StudioView.SHEET -> SheetMusicView(display, position, Modifier.fillMaxSize(), linesVisible = if (layout.landscape) 2 else 1, onMeasureTap = { if (!running) vm.onMeasureTap(it) })
             }
-            FeedbackOverlay(live, beat, countIn, beatsPerBar)
+            if (!listening) FeedbackOverlay(live, beat, countIn, beatsPerBar)
         }
     }
-    val result = state.lastTake.takeIf { live.phase == Phase.DONE }
+    val result = state.lastTake.takeIf { live.phase == Phase.DONE && !listening }
+    val bar: @Composable (Boolean) -> Unit = { compact ->
+        val l = state.listen
+        if (l != null) ListenBar(state, score, l, vm, compact) else TransportBar(state, live, vm, compact)
+    }
     LaunchedEffect(layout.twoPane) { vm.applyLayoutDefault(layout.twoPane) }
     if (layout.twoPane) {
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.weight(2f).fillMaxHeight()) {
                 music(Modifier.weight(1f).fillMaxWidth())
-                TransportBar(state, live, vm, compact = false)
+                bar(false)
             }
             Column(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(Spacing.m)) {
                 if (result != null) {
@@ -212,7 +243,7 @@ private fun PracticePane(state: StudioState, score: Score, live: LiveState, held
                         onLoopWeak = vm::loopWeakBars, onPlayback = { vm.openPlayback(result.sessionId) }, onDismiss = vm::dismissResult)
                     Spacer(Modifier.height(Spacing.m))
                 }
-                LiveStatsPanel(live)
+                if (listening) ListenTips() else LiveStatsPanel(live)
                 TakeHistory(state, vm)
             }
         }
@@ -227,7 +258,7 @@ private fun PracticePane(state: StudioState, score: Score, live: LiveState, held
                     }
                 }
             }
-            TransportBar(state, live, vm, compact = layout.compactHeight)
+            bar(layout.compactHeight)
         }
     }
 }
@@ -242,7 +273,14 @@ private fun TransportBar(state: StudioState, live: LiveState, vm: StudioViewMode
         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilledIconButton(onClick = { if (running) vm.stop() else vm.start() }) {
-                    Icon(if (running) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = if (running) "Stop" else "Start")
+                    Icon(if (running) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = if (running) "Stop" else "Start a take")
+                }
+                Spacer(Modifier.width(Spacing.s))
+                // Hear the piece first: plays it with the app's piano at the chosen tempo, hands and loop.
+                FilledTonalButton(onClick = vm::startListening, enabled = !running) {
+                    Icon(Icons.Filled.Headphones, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text("Listen")
                 }
                 Spacer(Modifier.width(Spacing.s))
                 SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
@@ -253,27 +291,9 @@ private fun TransportBar(state: StudioState, live: LiveState, vm: StudioViewMode
                         ) { Text(if (m == PracticeMode.WAIT) "Wait" else "Flow") }
                     }
                 }
-                Spacer(Modifier.width(Spacing.s))
-                if (hasLeft) {
-                    SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                        val options = listOf(HandsSetting.LEFT to "L", HandsSetting.BOTH to "Both", HandsSetting.RIGHT to "R")
-                        options.forEachIndexed { i, (h, label) ->
-                            SegmentedButton(selected = set.hands == h, onClick = { vm.update { it.copy(hands = h) } }, shape = SegmentedButtonDefaults.itemShape(i, options.size)) { Text(label) }
-                        }
-                    }
-                }
             }
-            if (!compact) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Timer, contentDescription = null, modifier = Modifier.padding(end = Spacing.s))
-                    Slider(
-                        value = set.tempoPercent.toFloat(), onValueChange = { v -> vm.update { it.copy(tempoPercent = (v / 5).roundToInt() * 5) } },
-                        valueRange = PracticeController.MIN_TEMPO.toFloat()..PracticeController.MAX_TEMPO.toFloat(), steps = (PracticeController.MAX_TEMPO - PracticeController.MIN_TEMPO) / 5 - 1,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("${set.tempoPercent}%", style = NumericStyle, modifier = Modifier.width(52.dp).padding(start = Spacing.s))
-                }
-            }
+            if (hasLeft) HandsRow(set.hands, vm)
+            if (!compact) TempoRow(set.tempoPercent, vm)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 if (set.hasLoop) {
                     InputChip(selected = true, onClick = { vm.setLoop(null, null) }, label = { Text("Bars ${set.loopA!! + 1}–${set.loopB!! + 1}") },
@@ -292,6 +312,117 @@ private fun TransportBar(state: StudioState, live: LiveState, vm: StudioViewMode
             }
         }
     }
+}
+
+@Composable
+private fun HandsRow(hands: HandsSetting, vm: StudioViewModel) {
+    Row(Modifier.padding(top = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Text("Hands", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(56.dp))
+        SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+            val options = listOf(HandsSetting.LEFT to "Left", HandsSetting.BOTH to "Both", HandsSetting.RIGHT to "Right")
+            options.forEachIndexed { i, (h, label) ->
+                SegmentedButton(selected = hands == h, onClick = { vm.update { it.copy(hands = h) } }, shape = SegmentedButtonDefaults.itemShape(i, options.size)) { Text(label) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TempoRow(tempoPercent: Int, vm: StudioViewModel) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Timer, contentDescription = "Tempo", modifier = Modifier.padding(end = Spacing.s))
+        Slider(
+            value = tempoPercent.toFloat(), onValueChange = { v -> vm.update { it.copy(tempoPercent = (v / 5).roundToInt() * 5) } },
+            valueRange = PracticeController.MIN_TEMPO.toFloat()..PracticeController.MAX_TEMPO.toFloat(), steps = (PracticeController.MAX_TEMPO - PracticeController.MIN_TEMPO) / 5 - 1,
+            modifier = Modifier.weight(1f),
+        )
+        Text("$tempoPercent%", style = NumericStyle, modifier = Modifier.width(52.dp).padding(start = Spacing.s))
+    }
+}
+
+/** Listen mode controls: play/pause, restart, stop, scrub, tempo and hands. Nothing is scored or recorded. */
+@Composable
+private fun ListenBar(state: StudioState, score: Score, listen: ListenUi, vm: StudioViewModel, compact: Boolean) {
+    val set = state.settings
+    val hasLeft = score.notes.any { it.hand == Hand.LEFT }
+    val clock = remember(score) { TickClock(score) }
+    val speed = set.tempoPercent / 100.0
+    // Poll the player's clock once per frame while playing, for the scrubber and the time readout.
+    var pos by remember { mutableLongStateOf(vm.listenPositionTick()) }
+    LaunchedEffect(listen.playing, listen.startTick, listen.endTick, listen.finished) {
+        pos = vm.listenPositionTick()
+        while (listen.playing) { withFrameMillis { }; pos = vm.listenPositionTick() }
+    }
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val shown = dragging?.toLong() ?: pos.coerceIn(listen.startTick, listen.endTick)
+    val startMs = clock.tickToMs(listen.startTick)
+    val totalMs = (clock.tickToMs(listen.endTick) - startMs) / speed
+    val elapsedMs = ((clock.tickToMs(shown) - startMs) / speed).coerceIn(0.0, totalMs)
+    val barIndex = score.measures.indexOfLast { it.startTick <= shown }.coerceAtLeast(0)
+    val handsLabel = when (set.hands) { HandsSetting.BOTH -> "Both hands"; HandsSetting.RIGHT -> "Right hand"; HandsSetting.LEFT -> "Left hand" }
+    val section = if (set.hasLoop) "Bars ${set.loopA!! + 1}–${set.loopB!! + 1}, looping" else "Whole piece"
+    Surface(tonalElevation = 2.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Headphones, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(Spacing.s))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when { listen.playing -> "Listening"; listen.finished -> "Finished"; else -> "Paused" },
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text("$handsLabel · $section · ${set.tempoPercent}%", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Button(onClick = vm::start) { Text("Practise") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(formatTime(elapsedMs), style = NumericStyle, modifier = Modifier.width(48.dp))
+                Slider(
+                    value = shown.toFloat(),
+                    onValueChange = { dragging = it },
+                    onValueChangeFinished = { dragging?.let { vm.seekListen(it.toLong()) }; dragging = null },
+                    valueRange = listen.startTick.toFloat()..maxOf(listen.endTick, listen.startTick + 1).toFloat(),
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Position, bar ${barIndex + 1} of ${score.measures.size}" },
+                )
+                Text(formatTime(totalMs), style = NumericStyle, modifier = Modifier.width(48.dp).padding(start = Spacing.s))
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Bar ${barIndex + 1} of ${score.measures.size}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = vm::restartListening) { Icon(Icons.Filled.Replay, contentDescription = "Play from the start") }
+                FilledIconButton(onClick = vm::toggleListen, modifier = Modifier.size(56.dp)) {
+                    Icon(if (listen.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = if (listen.playing) "Pause" else "Play",
+                        modifier = Modifier.size(32.dp))
+                }
+                IconButton(onClick = vm::stopListening) { Icon(Icons.Filled.Stop, contentDescription = "Stop listening") }
+                Spacer(Modifier.weight(1f))
+            }
+            when {
+                listen.noteCount == 0 -> Text("No ${if (set.hands == HandsSetting.BOTH) "" else handsLabel.lowercase() + " "}notes in this section. Pick other hands or clear the loop.",
+                    style = MaterialTheme.typography.bodySmall, color = LocalFeedbackColors.current.late)
+                !state.canPlaySound -> Text("No sound output is available, so the notes move silently. Connect a keyboard with MIDI out to hear them.",
+                    style = MaterialTheme.typography.bodySmall, color = LocalFeedbackColors.current.late)
+            }
+            if (!compact) TempoRow(set.tempoPercent, vm)
+            if (hasLeft) HandsRow(set.hands, vm)
+            if (compact) Text("${set.tempoPercent}%", style = NumericStyle)
+        }
+    }
+}
+
+@Composable
+private fun ListenTips() {
+    Text("Listening", style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(Spacing.xs))
+    Text("The app plays the piece with the hands, section and tempo you picked. Nothing is scored or recorded.", style = MaterialTheme.typography.bodyMedium)
+    Spacer(Modifier.height(Spacing.s))
+    Text("On the keyboard: hold the top C to pause or play, the bottom C to stop, C# or B to jump a bar.", style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+private fun formatTime(ms: Double): String {
+    val total = (ms / 1000).toInt().coerceAtLeast(0)
+    return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
 }
 
 @Composable
@@ -432,12 +563,16 @@ private fun PlaybackPane(state: StudioState, pb: PlaybackState, vm: StudioViewMo
 private fun CastFallingNotes(vm: StudioViewModel) {
     val state by vm.state.collectAsState()
     val live by vm.live.collectAsState()
-    val held by vm.heldNotes.collectAsState()
+    val heldKeys by vm.heldNotes.collectAsState()
+    val sounding by vm.listenSounding.collectAsState()
     val score = state.score ?: return
     val set = state.settings
-    val display = remember(score, set.hands, live.results, live.nextExpected, held, set.showFingering) {
-        NoteDisplayState(score, set.hands, live.results, live.nextExpected, held, set.showFingering)
+    val listening = state.listen != null
+    val held = if (listening) sounding else heldKeys
+    val display = remember(score, set.hands, live.results, live.nextExpected, held, set.showFingering, listening) {
+        if (listening) NoteDisplayState(score, set.hands, heldNotes = held, showFingering = set.showFingering)
+        else NoteDisplayState(score, set.hands, live.results, live.nextExpected, held, set.showFingering)
     }
-    val position = remember(vm) { vm.controller::positionTick }
+    val position: () -> Long = remember(vm, listening) { if (listening) vm::listenPositionTick else vm.controller::positionTick }
     FallingNotesPresentation(display, position, state.lowestNote, state.highestNote)
 }

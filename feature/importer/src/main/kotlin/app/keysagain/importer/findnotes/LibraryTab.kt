@@ -60,6 +60,7 @@ fun LibraryTab(
     tabActions: List<() -> Unit>,
     snack: (String, String?, (() -> Unit)?) -> Unit,
     openStudio: (String) -> Unit,
+    openListen: (String) -> Unit,
     onSimplify: (String) -> Unit,
     onClassic: () -> Unit,
 ) {
@@ -88,7 +89,7 @@ fun LibraryTab(
             else -> emptyList()
         }
         selected != null -> buildList {
-            selected.pieceId?.let { id -> add { openStudio(id) } }
+            selected.pieceId?.let { id -> add { openStudio(id) }; add { openListen(id) } }
             add { vm.toggleFavourite(selected.song.id) }
             selected.files.forEach { f ->
                 add { vm.setPreferred(f) }
@@ -125,7 +126,7 @@ fun LibraryTab(
                 Column(Modifier.weight(if (wide) 0.55f else 1f).fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     when {
                         importing -> ImportPanel(draft, vm, sel)
-                        selected != null -> SongDetail(selected, ui, sel, vm, openStudio, onSimplify, onEdit = { editing = it }, onImportFile = { openFile.launch(arrayOf("*/*")) },
+                        selected != null -> SongDetail(selected, ui, sel, vm, openStudio, openListen, onSimplify, onEdit = { editing = it }, onImportFile = { openFile.launch(arrayOf("*/*")) },
                             onImportAudio = { openAudio.launch(arrayOf("audio/*")) }, onRename = { renaming = true }, onDelete = { confirmDelete = true })
                         else -> MessageCard("Your library", "Every file you save is kept on this phone and backed up to your backend, ready for the practice studio. Pick a song to see its versions, edit, arrange or practise it.")
                     }
@@ -215,7 +216,7 @@ private fun ImportPanel(draft: DraftState, vm: LibraryViewModel, sel: Int) {
 
 @Composable
 private fun SongDetail(
-    row: LibraryRow, ui: LibraryUi, sel: Int, vm: LibraryViewModel, openStudio: (String) -> Unit, onSimplify: (String) -> Unit,
+    row: LibraryRow, ui: LibraryUi, sel: Int, vm: LibraryViewModel, openStudio: (String) -> Unit, openListen: (String) -> Unit, onSimplify: (String) -> Unit,
     onEdit: (SongFile) -> Unit, onImportFile: () -> Unit, onImportAudio: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit,
 ) {
     var i = 0
@@ -226,7 +227,10 @@ private fun SongDetail(
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-        row.pieceId?.let { id -> PrimaryButton("Open in studio", sel == i++, { openStudio(id) }) }
+        row.pieceId?.let { id ->
+            PrimaryButton("Open in studio", sel == i++, { openStudio(id) })
+            SecondaryButton("Listen", sel == i++, { openListen(id) })
+        }
         val favIdx = i++
         IconButton(onClick = { vm.toggleFavourite(row.song.id) }, modifier = Modifier.keyFocus(sel == favIdx)) {
             Icon(if (row.song.favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = if (row.song.favourite) "Remove favourite" else "Favourite")

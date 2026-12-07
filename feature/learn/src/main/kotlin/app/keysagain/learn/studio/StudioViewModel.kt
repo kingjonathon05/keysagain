@@ -74,6 +74,18 @@ data class PlaybackState(
     val explanation: String? = null,
 )
 
+/** Listen mode: the app plays the score (hands, loop and tempo applied) with the notation following along. */
+data class ListenUi(
+    val playing: Boolean = false,
+    /** Range being played in ticks (the A–B loop when set); end is exclusive. */
+    val startTick: Long = 0L,
+    val endTick: Long = 0L,
+    val noteCount: Int = 0,
+    val looping: Boolean = false,
+    /** True after a run to the end (not looping); Play starts again from the top. */
+    val finished: Boolean = false,
+)
+
 data class StudioState(
     val loading: Boolean = true,
     val error: String? = null,
@@ -85,6 +97,7 @@ data class StudioState(
     val lastTake: TakeSummary? = null,
     val takes: List<TakeSummary> = emptyList(),
     val playback: PlaybackState? = null,
+    val listen: ListenUi? = null,
     val fallbackScoring: Boolean = false,
     val canPlaySound: Boolean = false,
     val lessonId: String? = null,
@@ -117,6 +130,12 @@ class StudioViewModel @Inject constructor(
     private var playbackClock: TickClock? = null
     private var playbackSpeed = 1.0
 
+    private val listener = ListenPlayer(viewModelScope, s.sound, s.clock::nanoTime).also { p ->
+        p.onFinished = { _state.update { it.copy(listen = it.listen?.copy(playing = false, finished = true)) } }
+    }
+    /** Pitches the app is sounding in Listen mode (lit on the keyboard strip). */
+    val listenSounding: StateFlow<Set<Int>> = listener.sounding
+
     init {
         controller.onPassComplete = ::onPass
         controller.onTakeComplete = { take -> releaseKeepAlive(); viewModelScope.launch { saveTake(take) } }
@@ -146,6 +165,7 @@ class StudioViewModel @Inject constructor(
             return
         }
         applyScore(sc)
+        if (modeArg == LearnRoutes.MODE_LISTEN) startListening()
     }
 
     private fun applyScore(raw: Score) {
@@ -194,6 +214,10 @@ class StudioViewModel @Inject constructor(
         val before = _state.value.settings
         val after = transform(before).let { it.copy(tempoPercent = it.tempoPercent.coerceIn(PracticeController.MIN_TEMPO, PracticeController.MAX_TEMPO)) }
         _state.update { it.copy(settings = after) }
+        if (_state.value.listen != null) {
+            if (before.hands != after.hands || before.loopA != after.loopA || before.loopB != after.loopB) configureListen()
+            else if (before.tempoPercent != after.tempoPercent) listener.setSpeed(after.tempoPercent / 100.0)
+        }
         // Changing anything that affects judging restarts a running take.
         val structural = before.mode != after.mode || before.hands != after.hands || before.loopA != after.loopA || before.loopB != after.loopB ||
             before.duet != after.duet || before.tempoPercent != after.tempoPercent || before.metronome != after.metronome
@@ -238,6 +262,7 @@ class StudioViewModel @Inject constructor(
         val st = _state.value
         val score = st.score ?: return
         if (st.playback != null) closePlayback()
+        if (st.listen != null) stopListening()
         val set = st.settings
         val loopStart = set.loopA?.let { score.measures.getOrNull(it)?.startTick }
         val loopEnd = set.loopB?.let { b -> score.measures.getOrNull(b)?.let { it.startTick + it.lengthTicks } }
@@ -302,7 +327,89 @@ class StudioViewModel @Inject constructor(
 
     // ---------- Playback ----------
 
+    // ---------- Listen ----------
+
+    /** Plays the score with the app's piano (no scoring, no recording), from the start of the range with a short lead-in. */
+    fun startListening() {
+        val st = _state.value
+        if (st.score == null) return
+        if (controller.isRunning) controller.reset()
+        releaseKeepAlive()
+        if (st.playback != null) closePlayback()
+        _state.update { it.copy(lastTake = null, message = null) }
+        configureListen()
+        listener.stop()
+        listener.play(LISTEN_LEAD_IN_MS)
+        syncListen(finished = false)
+    }
+
+    /** Play/pause; starts Listen mode when it isn't open. */
+    fun toggleListen() {
+        val l = _state.value.listen ?: return startListening()
+        when {
+            listener.isPlaying -> listener.pause()
+            l.finished -> listener.play(LISTEN_LEAD_IN_MS)
+            else -> listener.play()
+        }
+        syncListen(finished = false)
+    }
+
+    /** Back to the start of the range, playing. */
+    fun restartListening() {
+        if (_state.value.listen == null) return startListening()
+        val wasPlaying = listener.isPlaying
+        listener.stop()
+        listener.play(if (wasPlaying) 0.0 else LISTEN_LEAD_IN_MS)
+        syncListen(finished = false)
+    }
+
+    fun seekListen(tick: Long) {
+        if (_state.value.listen == null) return
+        listener.seek(tick)
+        syncListen(finished = false)
+    }
+
+    /** Jumps [delta] bars from the bar at the current position (keyboard Next/Previous). */
+    fun seekListenBars(delta: Int) {
+        val score = _state.value.score ?: return
+        if (_state.value.listen == null || score.measures.isEmpty()) return
+        val pos = listener.positionTick()
+        val cur = score.measures.indexOfLast { it.startTick <= pos }.coerceAtLeast(0)
+        val target = score.measures[(cur + delta).coerceIn(0, score.measures.lastIndex)]
+        seekListen(target.startTick)
+    }
+
+    /** Leaves Listen mode, back to the ready state. */
+    fun stopListening() {
+        listener.stop()
+        _state.update { it.copy(listen = null) }
+    }
+
+    /** Cursor while listening (allocation-free; called every frame). */
+    fun listenPositionTick(): Long = listener.positionTick()
+
+    private fun configureListen() {
+        val st = _state.value
+        val score = st.score ?: return
+        val set = st.settings
+        val (from, to) = ListenPlan.range(score, set.loopA, set.loopB)
+        val notes = ListenPlan.notes(score, set.hands, from, to)
+        listener.configure(TickClock(score), notes, from, to, loop = set.hasLoop, speed = set.tempoPercent / 100.0)
+        _state.update {
+            it.copy(listen = (it.listen ?: ListenUi()).copy(
+                startTick = from, endTick = to, noteCount = notes.size, looping = set.hasLoop, playing = listener.isPlaying,
+            ))
+        }
+    }
+
+    private fun syncListen(finished: Boolean) {
+        _state.update { it.copy(listen = it.listen?.copy(playing = listener.isPlaying, finished = finished)) }
+    }
+
+    // ---------- Playback ----------
+
     fun openPlayback(sessionId: String) {
+        if (_state.value.listen != null) stopListening()
         viewModelScope.launch { loadPlayback(sessionId) }
     }
 
@@ -375,12 +482,16 @@ class StudioViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        listener.stop()
         releaseKeepAlive()
         controller.reset()
         s.sound.allNotesOff()
         super.onCleared()
     }
 }
+
+/** Real-time lead-in before the first note when Listen starts, so the first falling notes are seen arriving. */
+const val LISTEN_LEAD_IN_MS = 1_500.0
 
 /** Auto speed-up after clean loop passes. */
 object AutoSpeed {
