@@ -48,7 +48,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.keysagain.data.progress.ProgressMath
 import app.keysagain.model.ReviewKind
 import app.keysagain.model.SessionMode
+import androidx.compose.foundation.layout.Box
 import app.keysagain.ui.AppScreen
+import app.keysagain.ui.EmptyState
+import app.keysagain.ui.LoadingState
 import app.keysagain.ui.KeyNav
 import app.keysagain.ui.OnKeyNav
 import app.keysagain.ui.Routes
@@ -95,14 +98,14 @@ fun RepertoireScreen(vm: RepertoireViewModel, onBack: () -> Unit, onNavigate: (S
 
     AppScreen("Repertoire", onBack = onBack) { pad ->
         val s = state
-        if (s == null) return@AppScreen
+        if (s == null) { LoadingState(modifier = Modifier.padding(pad)); return@AppScreen }
         if (rows.isEmpty()) {
-            Column(Modifier.fillMaxSize().padding(pad).padding(Spacing.l), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Filled.MusicNote, null, modifier = Modifier.padding(Spacing.m))
-                Text("No pieces learned yet", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Play a piece hands together at full tempo with a score of 85 or more and it joins your repertoire. It will come back for review before you forget it.",
-                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = Spacing.s).width(420.dp),
+            Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    title = "No pieces learned yet",
+                    body = "Play a piece hands together at full speed with a score of 85 or more and it joins your repertoire. It comes back for a review just before you'd forget it.",
+                    icon = Icons.Filled.MusicNote,
+                    action = { Button(onClick = { onNavigate(Routes.LIBRARY) }) { Text("Choose a piece") } },
                 )
             }
             return@AppScreen
@@ -151,7 +154,7 @@ private fun Row(r: RepertoireRow, today: Long, selected: Boolean, twoPane: Boole
         headlineContent = { Text(r.item.title) },
         supportingContent = {
             Column {
-                Text(ProgressUiModel.relativeDue(r.item.dueEpochDay, today) + " · every ${r.item.intervalDays.toInt().coerceAtLeast(1)} d", color = if (r.isDue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(ProgressUiModel.relativeDue(r.item.dueEpochDay, today) + " · every ${r.item.intervalDays.toInt().coerceAtLeast(1).let { if (it == 1) "day" else "$it days" }}", color = if (r.isDue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 LinearProgressIndicator(progress = { r.retention.toFloat() }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         },
@@ -185,7 +188,7 @@ private fun Detail(
         if (!compact) Text(r.item.title, style = MaterialTheme.typography.headlineSmall)
         Text("${ProgressUiModel.relativeDue(r.item.dueEpochDay, today)} (${ProgressMath.date(r.item.dueEpochDay).format(DUE_DATE)})", style = MaterialTheme.typography.bodyLarge)
         Text(
-            "Reviewed ${r.item.repetitions} times in a row · interval ${"%.0f".format(r.item.intervalDays)} days · ease ${"%.2f".format(r.item.ease)}" +
+            "Remembered ${r.item.repetitions} ${if (r.item.repetitions == 1) "time" else "times"} in a row · reviewed every ${"%.0f".format(r.item.intervalDays)} days" +
                 (r.lastGrade?.let { " · last: ${GRADE_LABELS[it]}" } ?: ""),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -212,7 +215,17 @@ private fun Detail(
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(Spacing.m),
                 )
             }
-            TextButton(onClick = { vm.remove(r.item.id) }) { Text("Remove from repertoire") }
+            var confirmRemove by remember { mutableStateOf(false) }
+            TextButton(onClick = { confirmRemove = true }) { Text("Remove from repertoire") }
+            if (confirmRemove) {
+                AlertDialog(
+                    onDismissRequest = { confirmRemove = false },
+                    title = { Text("Remove ${r.item.title}?") },
+                    text = { Text("It won't come back for reviews. Your recordings and scores are kept.") },
+                    confirmButton = { TextButton(onClick = { confirmRemove = false; vm.remove(r.item.id) }) { Text("Remove") } },
+                    dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+                )
+            }
         }
     }
 }

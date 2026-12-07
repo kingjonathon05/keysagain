@@ -26,7 +26,7 @@ object PlanText {
         CoachSource.IN_APP -> "Coach"
         CoachSource.CLAUDE_APP -> "From the Claude app"
         CoachSource.HERMES -> "From Hermes"
-        CoachSource.LOCAL_RULES -> "Offline planner"
+        CoachSource.LOCAL_RULES -> "Built-in planner"
     }
 
     fun date(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(dateFmt)

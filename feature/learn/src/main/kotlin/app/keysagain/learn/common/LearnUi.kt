@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import app.keysagain.model.ConnectionState
 import app.keysagain.model.ConnectionType
 import app.keysagain.model.SkillAxis
+import app.keysagain.ui.AppScreen
 import app.keysagain.ui.KeyNav
 import app.keysagain.ui.LocalFeedbackColors
 import app.keysagain.ui.NumericStyle
@@ -92,7 +94,6 @@ fun Adaptive(modifier: Modifier = Modifier, content: @Composable (LayoutInfo) ->
  * Screen frame for learning screens. Unlike the shared AppScreen, the lowest-C Back key can be
  * disabled while a take is running (practice owns every key then).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LearnScreen(
     title: String,
@@ -101,24 +102,7 @@ fun LearnScreen(
     subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
-) {
-    OnKeyNav { if (it == KeyNav.Back && keyBackEnabled) onBack?.invoke() }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                },
-                navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-                actions = actions,
-            )
-        },
-        content = content,
-    )
-}
+) = AppScreen(title, onBack, actions = actions, subtitle = subtitle, keyBackEnabled = keyBackEnabled, content = content)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null) {
@@ -129,11 +113,16 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 }
 
 @Composable
-fun ModuleCard(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color = MaterialTheme.colorScheme.primary, selected: Boolean = false) {
+fun ModuleCard(
+    title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier,
+    accent: Color = MaterialTheme.colorScheme.primary, selected: Boolean = false,
+    /** Lines reserved for the subtitle; 2 in a grid so cards in a row line up. */
+    subtitleLines: Int = 1,
+) {
     Card(
         onClick = onClick, modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
     ) {
         Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
@@ -142,7 +131,7 @@ fun ModuleCard(title: String, subtitle: String, icon: ImageVector, onClick: () -
             Spacer(Modifier.width(Spacing.m))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minLines = subtitleLines, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -150,9 +139,9 @@ fun ModuleCard(title: String, subtitle: String, icon: ImageVector, onClick: () -
 
 @Composable
 fun StatTile(label: String, value: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
-    Surface(modifier, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
+    Surface(modifier.widthIn(min = 88.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
-            Text(value, style = MaterialTheme.typography.titleLarge.merge(NumericStyle).copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
@@ -283,10 +272,5 @@ fun MeterBar(value: Float, color: Color, modifier: Modifier = Modifier, height: 
 }
 
 @Composable
-fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, action: @Composable (() -> Unit)? = null) {
-    Column(modifier.fillMaxWidth().padding(Spacing.l), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        action?.invoke()
-    }
-}
+fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, action: @Composable (() -> Unit)? = null) =
+    app.keysagain.ui.EmptyState(title, body, modifier, action = action)

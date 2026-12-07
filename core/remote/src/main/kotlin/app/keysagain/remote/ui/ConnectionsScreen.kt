@@ -59,7 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.keysagain.remote.settings.RemoteState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.mutableStateOf
 import app.keysagain.ui.AppScreen
+import app.keysagain.ui.Notice
 import app.keysagain.ui.KeyNav
 import app.keysagain.ui.LocalFeedbackColors
 import app.keysagain.ui.OnKeyNav
@@ -116,8 +119,17 @@ fun ConnectionsScreen(vm: ConnectionsViewModel, onBack: () -> Unit) {
                 if (remote.isPaired) SpotifyCard(ui, focused, openSpotify, vm)
             }
             val right: @Composable ColumnScope.() -> Unit = {
-                ClaudeAppCard(mcpUrl, focused == "copy-mcp", context)
-                HermesCard(mcpUrl, focused == "copy-hermes", context)
+                if (remote.isPaired) {
+                    ClaudeAppCard(mcpUrl, focused == "copy-mcp", context)
+                    HermesCard(mcpUrl, focused == "copy-hermes", context)
+                } else {
+                    // The Claude/Hermes steps need the server's address; until then they'd only show placeholders.
+                    Notice(
+                        title = "Claude app and Hermes",
+                        body = "Once this phone is paired, you can also connect the Claude app and the Hermes agent here, so you can ask about your practice from any device.",
+                        modifier = Modifier.widthIn(max = 720.dp),
+                    )
+                }
             }
             if (twoPane) {
                 Row(Modifier.fillMaxSize().padding(horizontal = Spacing.m), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -158,11 +170,11 @@ private fun StatusBanner(ui: ConnectionsUi, onDismiss: () -> Unit) {
 private fun SectionCard(title: String, focused: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Card(
         Modifier.fillMaxWidth().widthIn(max = 720.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
     ) {
         Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(title, style = MaterialTheme.typography.titleLarge)
             content()
         }
     }
@@ -170,15 +182,15 @@ private fun SectionCard(title: String, focused: Boolean = false, content: @Compo
 
 @Composable
 private fun BackendCard(remote: RemoteState, ui: ConnectionsUi, focused: String?, vm: ConnectionsViewModel) {
-    SectionCard("Keys Again backend", focused = focused == "pair" || focused == "sync") {
+    SectionCard("Keys Again server", focused = focused == "pair" || focused == "sync") {
         if (!remote.isPaired) {
             Text(
-                "Pair this phone with the backend on your Mac Studio to turn on the AI coach, sync, Spotify and the Claude/Hermes connection. " +
-                    "Open the backend's admin page (https://<your backend>/admin), press New pair code, and enter it here.",
+                "Pair this phone with your Keys Again server to turn on the AI coach, sync and Spotify. " +
+                    "On the server's admin page, press New pair code and enter it below.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             OutlinedTextField(
-                ui.urlInput, vm::onUrlChange, Modifier.fillMaxWidth(), label = { Text("Backend address") },
+                ui.urlInput, vm::onUrlChange, Modifier.fillMaxWidth(), label = { Text("Server address") },
                 placeholder = { Text("https://keys.example.com") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             )
@@ -197,20 +209,30 @@ private fun BackendCard(remote: RemoteState, ui: ConnectionsUi, focused: String?
             val st = ui.status
             StatusLine("AI coach", st?.llmConfigured == true, when {
                 st == null -> "checking…"
-                !st.llmConfigured -> "no Claude API key on the backend (local coach only)"
+                !st.llmConfigured -> "not set up on the server, so the built-in coach is used"
                 else -> "${st.llmModel} · ${"%,d".format(st.llmTokensToday)} of ${"%,d".format(st.llmTokenCapPerDay)} tokens today"
             })
             StatusLine("Sync", remote.lastSyncError == null && remote.lastSyncMs != null, when {
-                remote.lastSyncError != null -> "failed: ${remote.lastSyncError}"
+                remote.lastSyncError != null -> "didn't finish. Try Sync now."
                 remote.lastSyncMs != null -> "last synced " + DateUtils.getRelativeTimeSpanString(remote.lastSyncMs).toString().lowercase()
                 else -> "not synced yet"
             })
-            st?.let { StatusLine("Sheet music scanning", it.omrAvailable, if (it.omrAvailable) "available" else "Audiveris not installed on the backend") }
+            st?.let { StatusLine("Sheet music scanning", it.omrAvailable, if (it.omrAvailable) "available" else "not available on the server") }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 Button(onClick = { vm.syncNow() }, enabled = !ui.syncing) {
                     if (ui.syncing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Sync now")
                 }
-                OutlinedButton(onClick = { vm.unpair() }) { Text("Unpair") }
+                var confirmUnpair by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { confirmUnpair = true }) { Text("Unpair") }
+                if (confirmUnpair) {
+                    AlertDialog(
+                        onDismissRequest = { confirmUnpair = false },
+                        title = { Text("Unpair this phone?") },
+                        text = { Text("The AI coach, sync and Spotify stop until you pair again. Practice on this phone is kept.") },
+                        confirmButton = { TextButton(onClick = { confirmUnpair = false; vm.unpair() }) { Text("Unpair") } },
+                        dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text("Cancel") } },
+                    )
+                }
             }
         }
     }
@@ -233,7 +255,7 @@ private fun SpotifyCard(ui: ConnectionsUi, focused: String?, openSpotify: () -> 
         val sp = ui.spotify
         when {
             st != null && !st.spotifyConfigured -> Text(
-                "Spotify isn't set up on the backend yet. Add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to its settings (see docs/BACKEND_API.md).",
+                "Spotify isn't set up on your Keys Again server yet. Add your Spotify app details in the server's settings to turn it on.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             sp?.connected == true -> {
@@ -278,10 +300,10 @@ private fun ClaudeAppCard(mcpUrl: String, focused: Boolean, context: Context) {
             "In the Claude app or claude.ai, open Settings › Connectors.",
             "Choose Add custom connector. Name it Keys Again.",
             "Paste the server URL below and add it. Leave the OAuth client fields empty.",
-            "Press Connect. A Keys Again sign-in page opens: enter your backend owner password and allow access.",
+            "Press Connect. A Keys Again sign-in page opens: enter your server password and allow access.",
             "In a chat, turn on the Keys Again connector from the tools menu.",
         )
-        CopyRow(mcpUrl, "MCP server URL", context)
+        CopyRow(mcpUrl, "Server URL", context)
     }
 }
 
@@ -296,7 +318,6 @@ private fun HermesCard(mcpUrl: String, focused: Boolean, context: Context) {
             "Ask Hermes: \"remind me to practise at 7pm and send me a weekly report on Sundays\".",
         )
         CopyRow(hermesSnippet(mcpUrl), "Hermes config", context, multiline = true)
-        Text("Plans set by Hermes are marked as from Hermes because its client name contains \"Hermes\".", style = MaterialTheme.typography.bodySmall)
     }
 }
 

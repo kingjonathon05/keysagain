@@ -291,18 +291,26 @@ private fun Options(state: GymState, vm: GymViewModel, running: Boolean) {
             }
         }
         if (st.category == GymCategory.SCALES || st.category == GymCategory.ARPEGGIOS) {
-            Text("Octaves and notes per beat", style = MaterialTheme.typography.labelMedium)
+            // Two separate choices, so they get separate rows (they used to share one row of look-alike chips).
+            Text("Octaves", style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                (1..4).forEach { o -> FilterChip(selected = st.octaves == o, onClick = { vm.update { it.copy(octaves = o) } }, label = { Text("$o oct") }, enabled = !running) }
-                listOf(1, 2, 4).forEach { d -> FilterChip(selected = st.subdivision == d, onClick = { vm.update { it.copy(subdivision = d) } }, label = { Text("×$d") }, enabled = !running) }
+                (1..4).forEach { o -> FilterChip(selected = st.octaves == o, onClick = { vm.update { it.copy(octaves = o) } }, label = { Text("$o") }, enabled = !running) }
+            }
+            Text("Notes per beat", style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                listOf(1 to "1 (crotchets)", 2 to "2 (quavers)", 4 to "4 (semiquavers)").forEach { (d, l) ->
+                    FilterChip(selected = st.subdivision == d, onClick = { vm.update { it.copy(subdivision = d) } }, label = { Text(l) }, enabled = !running)
+                }
             }
         }
         if (st.category == GymCategory.HANON) {
+            Text("Exercise", style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 (1..3).forEach { n -> FilterChip(selected = st.hanon == n, onClick = { vm.update { it.copy(hanon = n) } }, label = { Text("No. $n") }, enabled = !running) }
             }
         }
         if (st.category == GymCategory.PROGRESSIONS) {
+            Text("Progression", style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 GymSpecs.PROGRESSIONS.forEach { p -> FilterChip(selected = st.progression == p, onClick = { vm.update { it.copy(progression = p) } }, label = { Text(p.replace("-", "–")) }, enabled = !running) }
             }

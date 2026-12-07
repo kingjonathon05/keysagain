@@ -148,9 +148,11 @@ fun SimplifyScreen(nav: AppNavigator, vm: SimplifyViewModel = hiltViewModel()) {
 
     AppScreen("Arrange to your level", onBack = nav::back) { pad ->
         when (val s = state) {
-            SimplifyState.Loading -> AdaptivePanes(Modifier.padding(pad), primary = { ProgressPanel("Loading piece", null) }, secondary = null)
+            SimplifyState.Loading -> AdaptivePanes(Modifier.padding(pad), primary = { ProgressPanel("Loading the piece…", null) }, secondary = null)
             is SimplifyState.NotFound -> AdaptivePanes(Modifier.padding(pad), primary = {
-                MessageCard("Piece not found", "There's no piece with id \"${s.pieceId}\" in your library.", isError = true)
+                MessageCard("Piece not found", "This piece is no longer in your library. It may have been deleted.", isError = true) {
+                    SecondaryButton("Open the library", false, { nav.go(Routes.LIBRARY) })
+                }
             }, secondary = null)
             is SimplifyState.Ready -> AdaptivePanes(
                 Modifier.padding(pad),

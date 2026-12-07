@@ -115,7 +115,7 @@ fun CalendarHeatmap(grid: HeatmapGrid, modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val sel = selected
             Text(
-                if (sel == null) "$activeDays practice days" else "${ProgressMath.date(sel.epochDay).format(DAY_FORMAT)}: ${ProgressUiModel.formatMinutes(sel.totalMs)}",
+                if (sel == null) if (activeDays == 1) "1 practice day" else "$activeDays practice days" else "${ProgressMath.date(sel.epochDay).format(DAY_FORMAT)}: ${ProgressUiModel.formatMinutes(sel.totalMs)}",
                 style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f),
             )
             Text("Less", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)

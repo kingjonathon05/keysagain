@@ -198,15 +198,16 @@ fun ColumnScope.ChordChartEditor(form: androidx.compose.runtime.MutableState<Cha
         placeholder = { Text(CHART_EXAMPLE) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
     )
+    OutlinedTextField(
+        f.bpm, { v -> form.value = f.copy(bpm = v.filter { it.isDigit() }.take(3)) },
+        label = { Text("Tempo (BPM, optional)") }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text("Left hand plays", style = MaterialTheme.typography.labelLarge)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            f.bpm, { v -> form.value = f.copy(bpm = v.filter { it.isDigit() }.take(3)) },
-            label = { Text("BPM") }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.weight(1f),
-        )
-        FilterChip(selected = !f.rootFifth, onClick = { form.value = f.copy(rootFifth = false) }, label = { Text("LH root") })
-        FilterChip(selected = f.rootFifth, onClick = { form.value = f.copy(rootFifth = true) }, label = { Text("LH root + 5th") })
+        FilterChip(selected = !f.rootFifth, onClick = { form.value = f.copy(rootFifth = false) }, label = { Text("Root only") })
+        FilterChip(selected = f.rootFifth, onClick = { form.value = f.copy(rootFifth = true) }, label = { Text("Root and fifth") })
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Switch(checked = f.rightHandChords, onCheckedChange = { form.value = f.copy(rightHandChords = it) })

@@ -38,7 +38,11 @@ import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -149,8 +153,8 @@ fun HomeScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) { Header(state, go) }
                     item(span = { GridItemSpan(maxLineSpan) }) { PlanCard(state, selected, onStart, onToggle, onRegenerate) }
                     item(span = { GridItemSpan(maxLineSpan) }) { ContinueCard(state, onContinue) }
-                    item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Everything") }
-                    items(modules, key = { it.route }) { m -> ModuleCard(m.title, m.subtitle, m.icon, onClick = { go(m.route) }) }
+                    item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Explore") }
+                    items(modules, key = { it.route }) { m -> ModuleCard(m.title, m.subtitle, m.icon, onClick = { go(m.route) }, subtitleLines = 2) }
                 }
             }
         }
@@ -179,7 +183,7 @@ private fun Header(state: HomeState, go: (String) -> Unit) {
                     Spacer(Modifier.width(Spacing.m))
                     Column(Modifier.weight(1f)) {
                         Text("Find your level", style = MaterialTheme.typography.titleSmall)
-                        Text("A 15-minute placement test sets your stage and skill radar.", style = MaterialTheme.typography.bodySmall)
+                        Text("A 15-minute check of what your hands still remember. It sets where your plan starts.", style = MaterialTheme.typography.bodySmall)
                     }
                     Button(onClick = { go(Routes.PLACEMENT) }) { Text("Start") }
                 }
@@ -191,7 +195,11 @@ private fun Header(state: HomeState, go: (String) -> Unit) {
 @Composable
 private fun PlanCard(state: HomeState, selected: Int, onStart: (PlanItem) -> Unit, onToggle: (PlanItem) -> Unit, onRegenerate: () -> Unit) {
     val fb = LocalFeedbackColors.current
-    Card(Modifier.fillMaxWidth()) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    ) {
         Column(Modifier.padding(Spacing.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -203,7 +211,13 @@ private fun PlanCard(state: HomeState, selected: Int, onStart: (PlanItem) -> Uni
             MeterBar(if (state.planMinutes == 0) 0f else state.doneMinutes.toFloat() / state.planMinutes, fb.correct, Modifier.fillMaxWidth().padding(vertical = Spacing.s))
             state.plan?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = Spacing.s)) }
             state.planError?.let { Text(it, color = fb.wrong, style = MaterialTheme.typography.bodySmall) }
-            if (state.plan == null && state.planError == null) Text("Building your plan…", style = MaterialTheme.typography.bodyMedium)
+            if (state.plan == null && state.planError == null) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = Spacing.s)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(Spacing.s))
+                    Text("Building your plan…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             state.items.forEach { item ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = Spacing.xs),
@@ -217,12 +231,16 @@ private fun PlanCard(state: HomeState, selected: Int, onStart: (PlanItem) -> Uni
                         )
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(item.block.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(item.block.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             fontWeight = if (item.index == selected) FontWeight.Bold else null)
                         Text("${item.block.kind.label} · ${item.block.minutes} min", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (item.index == selected || (selected < 0 && item == state.nextItem)) {
-                        Button(onClick = { onStart(item) }) { Icon(Icons.Filled.PlayArrow, null); Text("Start") }
+                        Button(onClick = { onStart(item) }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            Icon(Icons.Filled.PlayArrow, null, Modifier.size(ButtonDefaults.IconSize))
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            Text("Start")
+                        }
                     } else {
                         TextButton(onClick = { onStart(item) }) { Text(if (item.done) "Again" else "Start") }
                     }
@@ -235,9 +253,13 @@ private fun PlanCard(state: HomeState, selected: Int, onStart: (PlanItem) -> Uni
 @Composable
 private fun ContinueCard(state: HomeState, onContinue: () -> Unit) {
     val piece = state.currentPiece ?: return
-    Card(Modifier.fillMaxWidth().padding(top = Spacing.s)) {
+    Card(
+        Modifier.fillMaxWidth().padding(top = Spacing.s),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    ) {
         Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Piano, null)
+            Icon(Icons.Filled.Piano, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(Spacing.m))
             Column(Modifier.weight(1f)) {
                 Text("Continue", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -258,8 +280,8 @@ private fun ModuleGrid(modifier: Modifier, columns: Int, go: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = Spacing.m),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Everything") }
-        items(modules, key = { it.route }) { m -> ModuleCard(m.title, m.subtitle, m.icon, onClick = { go(m.route) }) }
+        item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Explore") }
+        items(modules, key = { it.route }) { m -> ModuleCard(m.title, m.subtitle, m.icon, onClick = { go(m.route) }, subtitleLines = 2) }
         item(span = { GridItemSpan(maxLineSpan) }) {
             AssistChip(onClick = { go(Routes.GAMES) }, label = { Text("Daily challenge") }, leadingIcon = { Icon(Icons.Filled.Celebration, null) })
         }

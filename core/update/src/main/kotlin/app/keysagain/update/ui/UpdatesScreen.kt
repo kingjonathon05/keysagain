@@ -192,9 +192,9 @@ private fun LazyListScope.mainSections(state: UpdateState, install: InstallState
     item("status") { StatusCard(state, a) }
     if (state.installed.isDebuggable) item("debug") {
         InfoCard(
-            title = "This is a debug build",
-            body = "Releases on GitHub are signed with the release key, so they can't be installed over a debug build. " +
-                "Uninstall this build and install the latest release APK once; after that, updates install from here.",
+            title = "This is a development build",
+            body = "Releases can't be installed over a development build. " +
+                "Uninstall this build and install the latest release once; after that, updates install from here.",
         )
     }
     val update = state.update
@@ -215,10 +215,12 @@ private fun LazyListScope.mainSections(state: UpdateState, install: InstallState
 private fun StatusCard(state: UpdateState, a: UpdateActions) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text("Keys Again ${state.installed.versionName}", style = MaterialTheme.typography.headlineSmall)
-            Text("Version code ${state.installed.versionCode}", style = NumericStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Keys Again ${state.installed.versionName}", style = MaterialTheme.typography.titleLarge)
+            Text("Build ${state.installed.versionCode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val status = when {
-                state.checking -> "Checking GitHub for updates…"
+                state.checking -> "Checking for updates…"
+                // A development build can't install releases, so "update available" would be misleading there.
+                state.update != null && state.installed.isDebuggable -> "Latest release: ${state.update.version}"
                 state.update != null -> "Update available: ${state.update.version}"
                 !state.loaded -> "Loading…"
                 state.lastSuccessEpochMs == 0L -> "Not checked yet"
@@ -227,7 +229,8 @@ private fun StatusCard(state: UpdateState, a: UpdateActions) {
             Text(status, style = MaterialTheme.typography.titleMedium)
             if (state.lastSuccessEpochMs > 0) {
                 Text(
-                    "Last checked " + DateUtils.getRelativeTimeSpanString(state.lastSuccessEpochMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
+                    "Last checked " + (if (System.currentTimeMillis() - state.lastSuccessEpochMs < 60_000) "just now"
+                    else DateUtils.getRelativeTimeSpanString(state.lastSuccessEpochMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().lowercase()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -244,11 +247,11 @@ private fun StatusCard(state: UpdateState, a: UpdateActions) {
 }
 
 private fun problemText(p: CheckProblem): String = when (p) {
-    is CheckProblem.Offline -> "Couldn't reach GitHub. Check your connection; the list below may be out of date."
-    is CheckProblem.RateLimited -> "GitHub's hourly limit for anonymous checks was reached. Try again after ${formatTime(p.untilEpochMs)}."
-    is CheckProblem.Http -> if (p.code == 404) "No releases found: ${GitHubRepo.KEYS_AGAIN.owner}/${GitHubRepo.KEYS_AGAIN.name} isn't public yet, or has no releases."
-        else "GitHub answered with an error (HTTP ${p.code}). Try again later."
-    CheckProblem.BadResponse -> "GitHub sent something unexpected. Try again later."
+    is CheckProblem.Offline -> "Couldn't check for updates. Check your connection; the list below may be out of date."
+    is CheckProblem.RateLimited -> "Too many checks in the last hour. Try again after ${formatTime(p.untilEpochMs)}."
+    is CheckProblem.Http -> if (p.code == 404) "No releases have been published yet."
+        else "The update server had a problem (error ${p.code}). Try again later."
+    CheckProblem.BadResponse -> "The update server sent something unexpected. Try again later."
 }
 
 @Composable
@@ -283,7 +286,7 @@ private fun ColumnScope.InstallControls(update: Release, install: InstallState, 
         InstallState.Idle -> {
             Button(onClick = a.install, modifier = Modifier.fillMaxWidth()) { Text("Download and install") }
             Text(
-                "The APK is checked against this app's signing key before Android installs it. Press the top C to start.",
+                "The download is checked to make sure it really comes from Keys Again before Android installs it.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -336,7 +339,7 @@ private fun ChannelCard(channel: ReleaseChannel, a: UpdateActions) {
             Column(Modifier.weight(1f)) {
                 Text("Beta channel", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Also offer pre-releases (tags like v1.4.0-beta.1). Good for the tablet; they may have rough edges.",
+                    "Get new features early. Beta versions may have rough edges.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -354,7 +357,7 @@ private fun LazyListScope.rollbackSection(state: UpdateState, selected: String?,
                 title = "Rolling back",
                 body = "Android won't install an older version over a newer one. To go back:\n" +
                     "1. Save the older APK to Downloads (below).\n" +
-                    "2. Uninstall Keys Again. This deletes practice data stored only on this device (whatever your backend sync holds can be pulled back).\n" +
+                    "2. Uninstall Keys Again. This deletes practice data stored only on this device (anything synced to your Keys Again server can be restored).\n" +
                     "3. Open the saved APK from Downloads and install it.\n" +
                     "Turning the beta channel off doesn't roll back by itself; it only changes which updates are offered.",
             ) {
@@ -379,7 +382,7 @@ private fun LazyListScope.rollbackSection(state: UpdateState, selected: String?,
         }
     }
     item("all-releases") {
-        TextButton(onClick = { a.openPage(GitHubRepo.KEYS_AGAIN.releasesPage) }) { Text("All releases on GitHub") }
+        TextButton(onClick = { a.openPage(GitHubRepo.KEYS_AGAIN.releasesPage) }) { Text("All releases") }
     }
 }
 

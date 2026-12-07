@@ -1,5 +1,7 @@
 package app.keysagain.progress.ui
 
+import androidx.compose.foundation.BorderStroke
+
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -155,6 +158,11 @@ fun ProgressScreen(vm: ProgressViewModel, onBack: () -> Unit, onOpenRepertoire: 
                 item(key = "summary", span = StaggeredGridItemSpan.FullLine) {
                     SummaryCard(summary, due, onOpenRepertoire)
                 }
+                item(key = "settings") {
+                    Section("Goal and reminders") {
+                        GoalAndReminders(goal, reminder, rebuilding, vm::setGoal, vm::setReminder, vm::rebuild)
+                    }
+                }
                 item(key = "heatmap", span = if (cols >= 2) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane) {
                     Section("Practice calendar") {
                         CalendarHeatmap(remember(totals, today, goal) { ProgressUiModel.heatmap(totals, today, ProgressViewModel.HEATMAP_WEEKS, goal) })
@@ -183,11 +191,6 @@ fun ProgressScreen(vm: ProgressViewModel, onBack: () -> Unit, onOpenRepertoire: 
                     Section("Before and after") { BeforeAfter(recordings, playback, vm.player.sink(), vm::play, vm::stopPlayback) }
                 }
                 item(key = "achievements") { Section("Achievements") { Achievements(achievements) } }
-                item(key = "settings") {
-                    Section("Goal and reminders") {
-                        GoalAndReminders(goal, reminder, rebuilding, vm::setGoal, vm::setReminder, vm::rebuild)
-                    }
-                }
             }
         }
     }
@@ -195,7 +198,10 @@ fun ProgressScreen(vm: ProgressViewModel, onBack: () -> Unit, onOpenRepertoire: 
 
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(1.dp)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+    ) {
         Column(Modifier.fillMaxWidth().padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
@@ -214,7 +220,12 @@ private fun RangeChips(range: TrendRange, onChange: (TrendRange) -> Unit) {
 private fun SummaryCard(summary: ProgressSummary?, due: Int, onOpenRepertoire: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         if (summary == null) {
-            Text("Loading…", Modifier.padding(Spacing.m)); return@Card
+            Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(Spacing.s))
+                Text("Loading your progress…")
+            }
+            return@Card
         }
         FlowRow(
             Modifier.fillMaxWidth().padding(Spacing.m),
@@ -224,11 +235,12 @@ private fun SummaryCard(summary: ProgressSummary?, due: Int, onOpenRepertoire: (
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.LocalFireDepartment, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(40.dp))
                 Column {
-                    Text("${summary.streak.current} day streak", style = MaterialTheme.typography.headlineSmall)
+                    Text(if (summary.streak.current == 1) "1 day streak" else "${summary.streak.current} day streak", style = MaterialTheme.typography.headlineSmall)
                     Text(
                         when {
                             summary.streak.practicedToday -> "Practised today · best ${summary.streak.longest}"
                             summary.streak.atRisk -> "Play today to keep it · best ${summary.streak.longest}"
+                            summary.streak.current == 0 && summary.streak.longest == 0 -> "Practise today to start one"
                             else -> "Best ${summary.streak.longest} days"
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -238,12 +250,12 @@ private fun SummaryCard(summary: ProgressSummary?, due: Int, onOpenRepertoire: (
             Column(Modifier.width(220.dp)) {
                 Text("Level ${summary.level.level} · ${summary.level.title}", style = MaterialTheme.typography.titleMedium)
                 LinearProgressIndicator(progress = { summary.level.fraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                Text("${summary.level.xpIntoLevel} / ${summary.level.xpForNextLevel} XP", style = NumericStyle)
+                Text("${summary.level.xpIntoLevel} of ${summary.level.xpForNextLevel} XP to the next level", style = MaterialTheme.typography.bodySmall)
             }
             Column(Modifier.width(200.dp)) {
                 Text("Today ${summary.todayMinutes} of ${summary.goalMinutes} min", style = MaterialTheme.typography.titleMedium)
                 LinearProgressIndicator(progress = { (summary.todayMinutes.toFloat() / summary.goalMinutes.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                Text("${ProgressUiModel.formatMinutes(summary.totalMs)} in ${summary.totalSessions} sessions", style = MaterialTheme.typography.bodySmall)
+                Text("${ProgressUiModel.formatMinutes(summary.totalMs)} in ${summary.totalSessions} ${if (summary.totalSessions == 1) "session" else "sessions"}", style = MaterialTheme.typography.bodySmall)
             }
             FilledTonalButton(onClick = onOpenRepertoire) { Text(if (due > 0) "Repertoire · $due due" else "Repertoire") }
         }
@@ -300,7 +312,7 @@ private fun BeforeAfter(
     val after = piece.takes.last()
     TakeRow("Before", before, playback, onPlay, onStop) {
         if (piece.takes.size > 2) {
-            TextButton(onClick = { beforeIndex = (beforeIndex + 1) % (piece.takes.size - 1) }) { Text("Older/newer") }
+            TextButton(onClick = { beforeIndex = (beforeIndex + 1) % (piece.takes.size - 1) }) { Text("Another take") }
         }
     }
     TakeRow("Now", after, playback, onPlay, onStop) {}
@@ -365,7 +377,10 @@ private fun GoalAndReminders(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Daily reminder", style = MaterialTheme.typography.bodyLarge)
-            Text("%02d:%02d".format(reminder.hour, reminder.minute), style = NumericStyle)
+            Text(
+                if (reminder.enabled) "Every day at %02d:%02d".format(reminder.hour, reminder.minute) else "Off",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Switch(checked = reminder.enabled, onCheckedChange = { on ->
             if (!on) onReminder(reminder.copy(enabled = false))
@@ -373,13 +388,10 @@ private fun GoalAndReminders(
             else onReminder(reminder.copy(enabled = true))
         })
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { showTime = true }) { Text("Change time") }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Switch(checked = reminder.skipIfPracticed, onCheckedChange = { onReminder(reminder.copy(skipIfPracticed = it)) })
-            Spacer(Modifier.width(Spacing.s))
-            Text("Skip when goal met", style = MaterialTheme.typography.bodySmall)
-        }
+    OutlinedButton(onClick = { showTime = true }) { Text("Change time") }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Skip the reminder once today's goal is met", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = reminder.skipIfPracticed, onCheckedChange = { onReminder(reminder.copy(skipIfPracticed = it)) })
     }
     if (denied || (reminder.enabled && !ReminderScheduler.canNotify(context))) {
         Text("Notifications are turned off for Keys Again.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -388,7 +400,7 @@ private fun GoalAndReminders(
         }) { Text("Open notification settings") }
     }
     Spacer(Modifier.height(Spacing.s))
-    TextButton(onClick = onRebuild, enabled = !rebuilding) { Text(if (rebuilding) "Recalculating…" else "Recalculate stats from history") }
+    TextButton(onClick = onRebuild, enabled = !rebuilding) { Text(if (rebuilding) "Recalculating…" else "Recalculate stats") }
 
     if (showTime) {
         val state = rememberTimePickerState(initialHour = reminder.hour, initialMinute = reminder.minute)

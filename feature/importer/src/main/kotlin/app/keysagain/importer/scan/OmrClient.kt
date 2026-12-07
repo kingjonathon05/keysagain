@@ -61,7 +61,7 @@ class HttpOmrClient @Inject constructor(private val config: BackendConfig) : Omr
         val conn = try {
             (URL("$base/api/omr").openConnection() as HttpURLConnection)
         } catch (e: Exception) {
-            return@withContext OmrResult.Offline("The backend address \"$base\" isn't valid")
+            return@withContext OmrResult.Offline("The server address \"$base\" isn't valid")
         }
         try {
             conn.requestMethod = "POST"
@@ -77,9 +77,9 @@ class HttpOmrClient @Inject constructor(private val config: BackendConfig) : Omr
             if (code !in 200..299) {
                 val msg = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()?.take(300).orEmpty()
                 return@withContext OmrResult.Failed(code, when (code) {
-                    401, 403 -> "The backend refused the request — sign in again in Connections."
-                    404 -> "This backend doesn't offer sheet-music recognition yet."
-                    413 -> "Those pages are too large for the backend."
+                    401, 403 -> "Your server refused the request — sign in again in Connections."
+                    404 -> "Your server doesn't offer sheet-music recognition yet."
+                    413 -> "Those pages are too large for your server."
                     422 -> "No music could be recognised on those pages. ${msg}".trim()
                     else -> "Recognition failed ($code). $msg".trim()
                 })
@@ -87,11 +87,11 @@ class HttpOmrClient @Inject constructor(private val config: BackendConfig) : Omr
             val bytes = conn.inputStream.use { it.readBytes() }
             parseResponse(bytes, conn.contentType)
         } catch (e: UnknownHostException) {
-            OmrResult.Offline("Can't reach the backend — you seem to be offline.")
+            OmrResult.Offline("Can't reach your server — you seem to be offline.")
         } catch (e: SocketTimeoutException) {
-            OmrResult.Offline("The backend took too long to answer.")
+            OmrResult.Offline("Your server took too long to answer.")
         } catch (e: IOException) {
-            OmrResult.Offline("Couldn't talk to the backend: ${e.message}")
+            OmrResult.Offline("Couldn't talk to your Keys Again server. Please try again.")
         } finally {
             conn.disconnect()
         }
@@ -103,14 +103,14 @@ class HttpOmrClient @Inject constructor(private val config: BackendConfig) : Omr
             val text = String(bytes, Charsets.UTF_8).trimStart('﻿', ' ', '\n', '\r', '\t')
             if (contentType?.contains("json") == true || text.startsWith("{")) {
                 val obj = runCatching { Json.parseToJsonElement(text) as JsonObject }.getOrNull()
-                    ?: return OmrResult.Failed(0, "The backend sent an unreadable answer")
+                    ?: return OmrResult.Failed(0, "Your server sent an unreadable answer")
                 obj["musicxml"]?.jsonPrimitive?.content?.let { return OmrResult.Success(it.toByteArray(), compressed = false) }
                 obj["mxl"]?.jsonPrimitive?.content?.let { return OmrResult.Success(Base64.getDecoder().decode(it), compressed = true) }
                 val err = obj["error"]?.jsonPrimitive?.content ?: obj["message"]?.jsonPrimitive?.content
-                return OmrResult.Failed(0, err ?: "The backend didn't return any music")
+                return OmrResult.Failed(0, err ?: "Your server didn't return any music")
             }
             if (text.startsWith("<")) return OmrResult.Success(bytes, compressed = false)
-            return OmrResult.Failed(0, "The backend sent an unexpected answer")
+            return OmrResult.Failed(0, "Your server sent an unexpected answer")
         }
     }
 }

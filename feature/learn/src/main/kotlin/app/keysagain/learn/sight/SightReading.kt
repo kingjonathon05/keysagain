@@ -23,6 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -274,9 +277,13 @@ private fun ExercisePane(state: SightState, live: LiveState, vm: SightReadingVie
                 FilledIconButton(onClick = { if (running) vm.stop() else vm.start() }) { Icon(if (running) Icons.Filled.Stop else Icons.Filled.PlayArrow, if (running) "Stop" else "Play") }
                 OutlinedButton(onClick = vm::newExercise, enabled = !running) { Text("New exercise") }
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = { vm.setLevel(state.level - 1) }, enabled = !running && state.level > 1) { Text("−") }
+                OutlinedIconButton(onClick = { vm.setLevel(state.level - 1) }, enabled = !running && state.level > 1) {
+                    Icon(Icons.Filled.Remove, contentDescription = "Easier level")
+                }
                 Text("Level ${state.level}", style = MaterialTheme.typography.titleSmall)
-                OutlinedButton(onClick = { vm.setLevel(state.level + 1) }, enabled = !running && state.level < 10) { Text("+") }
+                OutlinedIconButton(onClick = { vm.setLevel(state.level + 1) }, enabled = !running && state.level < 10) {
+                    Icon(Icons.Filled.Add, contentDescription = "Harder level")
+                }
             }
         }
         val result: @Composable (Modifier) -> Unit = { m ->

@@ -79,11 +79,10 @@ fun PostureScreen(nav: AppNavigator) {
             primaryWeight = 0.6f,
             primary = {
                 when {
+                    // Developer builds without the downloaded model land here; release builds bundle it.
                     !modelInstalled -> MessageCard(
-                        "Hand tracking model missing",
-                        "This build doesn't include MediaPipe's hand_landmarker.task. Run feature/importer/scripts/fetch_hand_model.sh " +
-                            "and rebuild, or copy the file to the app's files/models/mediapipe folder.",
-                        isError = true,
+                        "Hand tracking isn't available",
+                        "This copy of Keys Again was built without hand tracking. Install the latest release from Updates to use the posture camera.",
                     )
                     !permission.granted -> CameraPermissionCard(
                         "The front camera watches your hands while you play. Video never leaves the phone.", permission, sel == 0,
@@ -102,7 +101,7 @@ fun PostureScreen(nav: AppNavigator) {
 
 @Composable
 private fun ColumnScope.PostureTips(state: PostureState, active: Boolean) {
-    Text("Set up", style = MaterialTheme.typography.titleMedium)
+    Text("How to set up", style = MaterialTheme.typography.titleMedium)
     Text(
         "Stand the phone on the music rest facing you, so both hands and wrists are in view from slightly above the keys. " +
             "Play something you know; tips appear when a habit shows up for a second or more.",
@@ -115,7 +114,7 @@ private fun ColumnScope.PostureTips(state: PostureState, active: Boolean) {
     }
     HandTips("Left hand", state.leftIssues, state.handsVisible > 0)
     HandTips("Right hand", state.rightIssues, state.handsVisible > 0)
-    Text("${state.fps} fps · ${state.handsVisible} hand${if (state.handsVisible == 1) "" else "s"} tracked", style = NumericStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("${state.handsVisible} hand${if (state.handsVisible == 1) "" else "s"} in view", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

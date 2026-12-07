@@ -48,6 +48,8 @@ class LearnServices(
     val inputDispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Foreground service and audio warm-up (bound in :app); no-op in tests. */
     val hooks: PracticeHooks = PracticeHooks.None,
+    /** Whether first-run onboarding was already offered (persisted in the app; in memory in tests). */
+    val onboarding: OnboardingFlags = OnboardingFlags.InMemory(),
 ) {
     @Inject constructor(
         input: NoteInput,
@@ -65,10 +67,11 @@ class LearnServices(
         clock: LearnClock,
         recordings: RecordingWriter,
         hooks: Optional<PracticeHooks>,
+        onboarding: OnboardingFlags,
     ) : this(
         input, output, synth.orElse(null), scoring.orElse(null), fingering.orElse(null), curriculum.orElse(null),
         exerciseGenerator.orElse(null), pieces, sessions, profiles, reviews, coach, clock, recordings,
-        hooks = hooks.orElse(PracticeHooks.None),
+        hooks = hooks.orElse(PracticeHooks.None), onboarding = onboarding,
     )
 
     val scoring: ScoringEngine = scoring ?: BasicScoringEngine()

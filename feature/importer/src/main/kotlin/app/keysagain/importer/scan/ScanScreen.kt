@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.keysagain.importer.scan
 
 import android.graphics.Bitmap
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -222,7 +225,7 @@ fun ScanScreen(nav: AppNavigator, vm: ScanViewModel = hiltViewModel()) {
                         }
                         cameraError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         Text("Lay the page flat in good light and fill the frame. Add one photo per page.", style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                             PrimaryButton("Take photo", sel == 0 && state is DraftState.Idle, takePhoto, enabled = busy == null)
                             SecondaryButton("From gallery", sel == 1 && state is DraftState.Idle, gallery)
                             if (pages.isNotEmpty()) SecondaryButton("Review ${pages.size}", sel == 2 && state is DraftState.Idle, { showCamera = false })
@@ -236,8 +239,8 @@ fun ScanScreen(nav: AppNavigator, vm: ScanViewModel = hiltViewModel()) {
                 when (val s = state) {
                     DraftState.Idle -> MessageCard(
                         "How scanning works",
-                        "Pages are straightened and cropped here, then sent to your Keys Again backend, which runs Audiveris " +
-                            "to recognise the notes. Clean printed music works best; handwriting won't.",
+                        "Pages are straightened and cropped on your phone, then sent to your Keys Again server, which reads " +
+                            "the notes. Clean printed music works best; handwriting won't.",
                     )
                     is DraftState.Working -> ProgressPanel(s.stage, s.progress, onCancel = vm.draft::cancel)
                     is DraftState.Review -> ReviewPanel(s.draft, vm.draft, sel, onSave = { vm.draft.save() }, onDiscard = vm.draft::reset)
@@ -254,12 +257,12 @@ fun ScanScreen(nav: AppNavigator, vm: ScanViewModel = hiltViewModel()) {
 private fun BackendMissingCard(onSave: (String) -> Unit, onConnections: () -> Unit, onImport: () -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
     MessageCard(
-        "Recognition needs your backend",
-        "Scanned pages are recognised by Audiveris on your Keys Again backend, which isn't set up on this phone. " +
-            "Enter its address, set it up in Connections, or import a MusicXML file instead.",
+        "Scanning needs your Keys Again server",
+        "Pages are read into notes on your Keys Again server, and this phone isn't paired with one yet. " +
+            "Pair it in Connections or enter its address here. You can also import a MusicXML file instead.",
     ) {
-        OutlinedTextField(url, { url = it.trim() }, label = { Text("Backend address (https://…)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        OutlinedTextField(url, { url = it.trim() }, label = { Text("Server address (https://…)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             PrimaryButton("Save", false, { onSave(url) }, enabled = url.startsWith("http://") || url.startsWith("https://"))
             SecondaryButton("Connections", false, onConnections)
             SecondaryButton("Import MusicXML", false, onImport)
@@ -297,7 +300,7 @@ private fun ColumnScope.PageEditor(pages: List<PageUi>, selected: Int, vm: ScanV
         style = MaterialTheme.typography.titleMedium)
     CropEditor(page.preview, page.page.crop, onCrop = { vm.setCrop(selected, it) }, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp))
     Text("Drag the corners to crop to the music.", style = MaterialTheme.typography.bodySmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         FilterChip(selected = page.page.straighten, onClick = { vm.toggleStraighten(selected) }, label = { Text("Straighten") }, modifier = Modifier.then(if (sel == 3) Modifier.border(2.dp, MaterialTheme.colorScheme.secondary) else Modifier))
         SecondaryButton("Rotate 90°", sel == 2, { vm.rotate(selected) })
         SecondaryButton("Remove", false, { vm.remove(selected) })
@@ -312,7 +315,7 @@ private fun ColumnScope.PageEditor(pages: List<PageUi>, selected: Int, vm: ScanV
             )
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         PrimaryButton("Recognise ${pages.size} page${if (pages.size == 1) "" else "s"}", sel == 0, vm::recognise)
         SecondaryButton("Add page", sel == 1, onAddPage)
     }

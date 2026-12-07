@@ -82,6 +82,8 @@ class MainActivity : ComponentActivity() {
 
     private fun routeFrom(intent: Intent?): String? {
         if (intent == null) return null
+        // Debug builds only: `adb shell am start -n app.keysagain/.MainActivity --es keysagain.route <route>` opens any screen.
+        if (BuildConfig.DEBUG) intent.getStringExtra("keysagain.route")?.let { return it }
         if (intent.data?.scheme == "keysagain" && intent.data?.host == "connections") return Routes.CONNECTIONS
         // Find Notes "find all" finished notification.
         if (intent.getStringExtra("keysagain.open")?.startsWith("find-notes") == true) return Routes.SONGS
