@@ -278,6 +278,8 @@ private fun DrawScope.drawFalling(
     val lit = scratch.keyLit
     val whiteArgb = fb.whiteKey.toArgb()
     val heldArgb = fb.keyHighlight.toArgb()
+    // Key bed: shows through the 1 px gaps so white keys read as separate keys on a light background.
+    drawRect(fb.blackKey.copy(alpha = 0.28f), Offset(0f, hitY), Size(w, kbH))
     for (n in geo.firstWhite..geo.lastWhite) {
         if (geo.isBlack[n] || geo.left[n].isNaN()) continue
         val x = geo.left[n] * w
@@ -287,6 +289,8 @@ private fun DrawScope.drawFalling(
             else -> whiteArgb
         }
         drawRect(Color(c), Offset(x + 0.5f, hitY), Size(whitePx - 1f, kbH))
+        // Soft shade at the front edge of each white key.
+        drawRect(fb.blackKey.copy(alpha = 0.06f), Offset(x + 0.5f, hitY + kbH * 0.88f), Size(whitePx - 1f, kbH * 0.12f))
     }
     val blackH = kbH * KeyboardGeometry.BLACK_HEIGHT
     val blackArgb = fb.blackKey.toArgb()
